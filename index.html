@@ -232,6 +232,7 @@ const service=0xff00, modes={0:"时钟",1:"接收中",2:"图片",3:"中文月历
 const wait=n=>new Promise(r=>setTimeout(r,n)), hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
 let wireActive=false,wireStop=false;
 let session=null,locked=false,records=[],key=2,packageData=null,pendingRestart=false,cancelled=false,ledTimer=0;
+let art=null,paintError="",layout=2;
 function log(msg){records.push(new Date().toLocaleTimeString()+"　"+msg);$("log").textContent=records.slice(-60).join("\n");$("log").scrollTop=$("log").scrollHeight;}
 function note(msg,warn=false){$("note").textContent=msg;$("note").className=warn?"warn":"";log(msg)}
 function progress(label,n,total){const bar=$("progress");bar.hidden=false;bar.value=100*n/total;$("note").textContent=label+"　"+Math.floor(bar.value)+"%";$("note").className=""}
@@ -828,6 +829,17 @@ $("resetName").onclick=()=>task(()=>setPrefs(true,true));
 $("saveName").onclick=()=>task(()=>setPrefs(true));
 $("saveRotation").onclick=()=>task(()=>setPrefs(false));
 window.addEventListener("pagehide",()=>{previous=null;release()});
+function otaControls(){}
+function initGallery(){galleryPending=true}
+var galleryPending=false;
+function transfer(){throw Error("固件资源仍在载入，请稍后再升级。")}
+update();
+if(!navigator.bluetooth?.requestDevice)note("可离线预览。使用蓝牙请用桌面 Chrome 或 Edge 打开本地文件。",true);
+
+</script>
+<script>
+"use strict";
+
 const names=["小黑猫","红巾柴犬","爱心熊猫","星际旅人","白狐面具","耳机企鹅","日出山巅","跃浪锦鲤","花间小鸟","耳机少女","疾风少年","赤发魔女","星际飞行员","机甲骑士","小火龙","赤日武士","红帽白狐","光影时刻","恐龙纪元","黑衣侦探","星际飞船","掌机","街机","小小骑士","赛道疾驰"];
 const canvas=$("pic"),ctx=canvas.getContext("2d",{willReadFrequently:true});
 // Calendar preview uses the exact panel glyphs and coordinates of photo154.inc.
@@ -943,7 +955,7 @@ function caption(mark,vertical,box,size){
 }
 
 const dimensions={2:[200,200],10:[200,160],11:[136,136],12:[136,64]};
-let layout=2,edge="bottom",paintError="",renditions={},variants=null;
+let edge="bottom",renditions={},variants=null;
 function photoMode(){return layout===11&&$("pictureTone").value==="1"?15:layout}
 function setLayout(id){
  layout=id;shiftX=shiftY=0;
@@ -961,7 +973,7 @@ for(const b of $("edges").children)b.onclick=()=>{
  paint()
 };
 $("openCalendar").onclick=()=>{setLayout(10);document.querySelector('[data-page="photos"]').click()};
-let art=null,isPreset=false,shiftX=0,shiftY=0,turn=0,drag=null,selection=0;
+let isPreset=false,shiftX=0,shiftY=0,turn=0,drag=null,selection=0;
 function initGallery(){
  if($("gallery").children.length)return;
  setLayout(layout);
@@ -1503,7 +1515,7 @@ $("copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("log").textContent);$("copy").textContent="已复制";setTimeout(()=>$("copy").textContent="复制诊断记录",1800)}
  catch{const r=document.createRange();r.selectNodeContents($("log"));getSelection().removeAllRanges();getSelection().addRange(r);$("copy").textContent="请按 Ctrl+C"}
 };
+if(galleryPending)initGallery();
 update();
-if(!navigator.bluetooth?.requestDevice)note("可离线预览。使用蓝牙请用桌面 Chrome 或 Edge 打开本地文件。",true);
 
 </script></body></html>
