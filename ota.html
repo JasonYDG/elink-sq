@@ -40,6 +40,26 @@
 .sq-up .up-stats span:last-child{text-align:right}
 .sq-up pre{white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
 .sq-up [role=status]{color:#67594d;font-size:14px;margin-bottom:0}
+.sq-up .up-check,.sq-up .up-alert{margin:13px 0;padding:14px 16px;border-radius:12px;font-size:14px}
+.sq-up .up-alert{color:#8e2818;background:#fff1e9;border:1px solid #e4ad9a;scroll-margin:16px}
+.sq-up .up-alert strong{font-size:16px}
+.sq-up .up-alert p{margin:4px 0 0}
+.sq-up .up-check{font-variant-numeric:tabular-nums;background:#f6f2ec}
+.sq-up .up-line{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between}
+.sq-up .up-line:first-child{margin-bottom:4px;font-size:15px}
+.sq-up .up-line .pass{color:#216540}
+.sq-up .up-line .fail{color:#a32f1f}
+.sq-up .up-line+div:not(.up-line){color:#73675d;font-size:13px;margin:6px 0 4px}
+.sq-up .up-values{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:0;gap:5px;list-style:none;margin:0;counter-reset:reading}
+.sq-up .up-values li{font-size:14px;line-height:1.45;font-weight:600;text-align:center;background:#fffefa;border-radius:7px;padding:5px 1px;counter-increment:reading}
+.sq-up .up-values li:before{content:"第 " counter(reading) " 次";display:block;font-size:11px;color:#73675d;font-weight:400}
+.sq-up .up-events{border-top:1px solid #e6dfd4;padding-top:12px;margin-top:16px;font-size:14px}
+.sq-up .up-events div{white-space:pre-line;line-height:1.75;font-size:13px;color:#67594d;font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+ .sq-up .up-values{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .sq-up .up-check,.sq-up .up-alert{padding:11px 12px;font-size:13px}
+ .sq-up .up-values li{font-size:13px}
+}
 @media(max-width:620px){
  .sq-up header{gap:8px}.sq-up header b.brand{font-size:17px;padding-right:8px}.sq-up h1{font-size:16px}
  .sq-up section,.sq-up details{padding:15px}
@@ -64,7 +84,14 @@
 </style></head><body><main><div class="sq-up">
 <header><b class="brand">ELINK</b><h1>方屏固件升级</h1></header>
 <section><h2>连接屏幕</h2>
-<dl class="identity"><div><dt>屏幕名称</dt><dd id="name">未连接</dd></div><div><dt>当前版本</dt><dd id="version">—</dd></div><div><dt>电池电压</dt><dd id="volt">—</dd></div></dl>
+<dl class="identity"><div><dt>屏幕名称</dt><dd id="name">未连接</dd></div><div><dt id="versionLabel">当前版本</dt><dd id="version">—</dd></div><div><dt id="voltLabel">电池电压</dt><dd id="volt">—</dd></div></dl>
+<div class="up-alert" id="notice" role="alert" tabindex="-1" hidden><strong id="noticeTitle"></strong><p id="noticeInfo"></p></div>
+<div class="up-check" id="checkPanel" hidden>
+<div class="up-line"><strong id="checkTitle">电压检测</strong><b id="checkResult" role="status"></b></div>
+<div class="up-line"><span id="checkMean"></span><span id="checkLimit"></span></div>
+<div id="checkSource"></div>
+<ol class="up-values"><li id="v1"></li><li id="v2"></li><li id="v3"></li><li id="v4"></li><li id="v5"></li><li id="v6"></li><li id="v7"></li><li id="v8"></li></ol>
+</div>
 <div class="up-actions"><button id="scan" class="primary">连接 SQ 屏幕</button><button id="all">显示全部蓝牙设备</button><button id="again" disabled>重连原屏幕</button><button id="fresh" disabled>重新搜索原屏幕</button><button id="off" disabled>断开</button></div>
 </section>
 <section><h2>升级至 V2.0.2</h2>
@@ -83,6 +110,7 @@
 <div class="up-stats" id="transfer" hidden>
 <span>本步已传 <b id="sent"></b></span><span>平均速度 <b id="speed"></b></span>
 </div>
+<div class="up-events" id="events" hidden><strong>最近升级记录</strong><div id="eventList"></div></div>
 </section>
 <details id="advanced"><summary>升级中断了怎么办？</summary>
 <p id="recoveryInfo">请保持供电。先重连原屏幕，检查当前版本。不要反复点击升级。</p>
@@ -157,6 +185,116 @@ const pendingMessage="尚未确认上一次升级的结果。请保持供电，�
 const care="请确保电量充足。保持蓝牙开启，勿取出电池、关闭页面或让设备休眠。";
 const reconnectNote="重启时蓝牙会短暂断开，页面会自动重连。请等到页面提示升级成功。";
 let publicIndex=0,parts=null;
+let checkView=null,viewDevice=null,updates=[];
+function addUpdate(text){
+ const at=new Date().toTimeString().slice(0,8);
+ updates.push(at+"   "+text);
+ $("eventList").textContent=updates.slice(-5).join("\n");
+ $("events").hidden=false;
+}
+function resetNotices(){
+ checkView=null;updates=[];
+ $("checkPanel").hidden=$("notice").hidden=$("events").hidden=true;
+ $("eventList").textContent="";
+}
+function selectView(d){
+ const key=d?.id||d;
+ if(viewDevice!==key){
+   viewDevice=key;resetNotices();records=[];$("log").textContent="";
+   $("stage").textContent="等待连接";$("version").textContent=$("volt").textContent="—";
+   $("copy").textContent="复制升级记录";
+ }
+}
+function linkLabels(online){
+ $("versionLabel").textContent=online?"当前版本":"上次版本";
+ $("voltLabel").textContent=online?"电池电压":"上次电压";
+}
+function showNotice(title,info){
+ $("noticeTitle").textContent=title;$("noticeInfo").textContent=info;
+ $("notice").hidden=false;
+ $("notice").scrollIntoView?.({block:"nearest"});
+}
+function startCheck(source,migration=false,diagnostic=false){
+ const step=diagnostic?"只读检测":"第 "+(publicIndex+1)+" 步";
+ checkView={step,migration,diagnostic,n:0,mean:"",pending:true};
+ $("checkTitle").textContent=step+" · 电压检测";
+ $("checkResult").className="";
+ $("checkResult").textContent="检测中 0/8";
+ $("checkMean").textContent="等待测量";
+ $("checkLimit").textContent=(diagnostic?"参考要求":"本步要求")+(migration?" > 2.850 V":" ≥ 2.800 V");
+ $("checkSource").textContent=source+"（V）";
+ $("voltLabel").textContent="参考电压";
+ for(let i=1;i<=8;i++)$("v"+i).textContent="—";
+ $("checkPanel").hidden=false;
+ addUpdate(step+"开始检测电压，共 8 次。");
+}
+function showReading(i,mv,mean){
+ const c=checkView;
+ c.n=i;
+ // Do not round a failing 2.799875 V average up to a passing 2.800 V.
+ c.mean=mean<2800&&mean>=2799.5?(mean/1000).toFixed(4)+" V":formatMV(mean);
+ $("v"+i).textContent=(mv/1000).toFixed(3);
+ $("checkMean").textContent=(i===8?"8 次平均":"前 "+i+" 次平均")+" "+c.mean;
+ $("checkResult").textContent="检测中 "+i+"/8";
+}
+function finishCheck(result,pass){
+ const c=checkView;
+ if(!c?.pending)return;
+ c.pending=false;
+ $("checkResult").textContent=result+" · "+c.n+"/8";
+ $("checkResult").className=pass?"pass":"fail";
+ addUpdate(c.step+"电压"+result+(c.n?"，"+$("checkMean").textContent:"")+"。");
+}
+function failedCheck(e){
+ if(!checkView?.pending)return;
+ if(e.lowVoltage)finishCheck("不足",false);
+ else if(e.otaCode===4)finishCheck("未通过",false);
+ else if(transportFault(e)||/超时|连接/.test(e.message))finishCheck("检测中断",false);
+ else finishCheck("检测未完成",false);
+}
+function showFailure(e,upgrade){
+ const sampling=!!checkView?.pending;
+ failedCheck(e);
+ let title=upgrade?"升级已停止":"操作未完成",info=publicError(e),keep=false;
+ const legacy=state&&!state.tag.startsWith("S2")&&!bridgeReady();
+ if(!nativePending()){
+   if(e.lowVoltage){
+     title="电压不足，本步未开始写入";
+     info=$("checkMean").textContent+"，"+$("checkLimit").textContent+"。请换上电量充足的电池，重新连接后再升级。";keep=legacy;
+   }else if(e.otaCode===4&&e.otaOp===7){
+     title="电压检测未通过，本步未开始写入";
+     info="电压不足或读数无效。"+(checkView?.n<8?"屏幕未返回最终均值。":"")+"请换上电量充足的电池，重新连接后再升级。";keep=true;
+   }else if(e.otaCode===4&&legacy){
+     title="屏幕报告电压异常，升级已停止";
+     info="屏幕在检测后报告电压不足或读数无效。请先确认屏幕正常启动，再更换电池。";keep=e.otaOp===0;
+   }else if(e.otaCode===4){
+     title="电压检测结果已失效，升级已停止";
+     info="请保持供电，重新连接原屏幕检查版本。";
+   }else if(e.otaCode===7){
+     title="升级空间已被占用，升级已停止";
+     info="屏幕检测到已有数据，已停止以保护原有内容。请勿反复升级，请复制升级记录并联系售后。";keep=legacy&&e.otaOp===0;
+   }else if(e.otaCode===5){
+     title="屏幕写入失败，升级已停止";
+     info="请保持供电，先用下方的“检查原屏幕”确认版本，勿重复升级。";
+   }else if(e.otaCode===6){
+     title="屏幕未通过升级校验";
+     info="请保持供电，复制升级记录并联系售后。";
+   }else if(e.otaCode===1||e.otaCode===3){
+     title="屏幕未能确认收到的升级数据";
+     info="请保持供电，先用下方的“检查原屏幕”确认版本，勿重复升级。";
+   }else if(sampling&&!e.otaCode){
+     const lost=transportFault(e)||!device?.gatt.connected||/连接|超时/.test(e.message);
+     title=lost?"连接中断，电压检测未完成":"电压读数异常，检测未完成";
+     info="已收到 "+checkView.n+" 次有效读数，无法判断电量。请保持供电，重新连接后再检测。";
+     keep=!lost&&!!e.invalidReading&&legacy;
+   }
+ }
+ $("stage").textContent=info;
+ if(upgrade||sampling){
+   addUpdate(title+"。");showNotice(title,info);
+ }
+ return keep&&!!state&&!!device?.gatt.connected;
+}
 function estimate(s,steps=upgradeRoute(s)){
  const count=steps.length,slow=!/^T(?:16|17|18)(?:\.|$)/.test(s.tag);
  const minutes=count===1?(s.tag==="S2A"||s.tag==="S2B"?"3–5":"2–4"):
@@ -195,8 +333,15 @@ function renderRelease(ok){
  if(offer)timingCard(state,upgradeRoute(state));
  else if(!ok)$("risk").textContent=risk(true);
  $("start").hidden=!ok||blocked||pending||!supported(state.tag);
+ if(!$("notice").hidden){
+   $("overview").hidden=$("summary").hidden=$("tips").hidden=true;
+   $("plan").textContent=ok?"蓝牙保持连接，检测记录已保留。":"蓝牙已断开，检测记录已保留。";
+   $("stage").textContent="如需排查，可在下方“升级中断了怎么办？”里复制升级记录。";
+   $("plan").className="";$("start").hidden=true;
+ }
 }
 function beginPublic(){
+ resetNotices();
  publicIndex=0;parts=null;timingCard(state,route);
  $("overview").hidden=$("transfer").hidden=true;$("advanced").open=false;
  $("p").hidden=$("overall").hidden=false;
@@ -228,7 +373,7 @@ function publicTransfer(confirmed,total,ms,finalizing){
  // The last restart must succeed before the updater can report 100%.
  setPublicProgress(Math.min(99,Math.max($("p").value,progress)));
  const label=finalizing?"正在完成本步安装，请勿断电。":"正在传输更新";
- if($("stage").textContent!==label)$("stage").textContent=label;
+ if($("stage").textContent!==label){$("stage").textContent=label;addUpdate(label)}
  $("sent").textContent=(confirmed/1000).toFixed(1)+" / "+(total/1000).toFixed(1)+" KB";
  $("speed").textContent=Math.round(confirmed*1000/ms)+" B/s";
  $("transfer").hidden=false;
@@ -238,7 +383,7 @@ function publicError(e){
  if(nativePending()||/提交尚未确认|禁止重复迁移|首次迁移提交后/.test(m))return pendingMessage;
  if(/取消|No device selected|User cancelled/i.test(m))return "已取消选择。";
  if(/运行固件已变化|运行固件发生变化|未识别|不支持|原设备|标识/.test(m))return "无法确认屏幕或版本，已停止。请重新选择原屏幕。";
- if(e.otaCode===4||/电压|电量/.test(m))return "电池电量不足或无法读取电量，升级已停止。请确认屏幕已正常启动，换上电量充足的电池后再试。";
+ if(e.otaCode===4||/电压|电量/.test(m))return "电压检测未完成。请保持供电，重新连接原屏幕再检查。";
  if(e.otaCode===2||/屏幕忙/.test(m))return "屏幕正在工作，请稍后再试。";
  if(e.otaCode||/固件包|分区|唤醒依赖|校验/.test(m))return "无法安全完成升级，请勿反复尝试。请复制升级记录并联系售后。";
  if(/重连|健康|目标版本|启动序号|未确认|重复提交/.test(m))return pendingMessage;
@@ -306,14 +451,20 @@ $("again").disabled=busy||!device||ok;$("fresh").disabled=busy||!device||ok;$("o
 function supported(tag){return /^T(?:[4-9]|1[0-8])(?:\.[12])?$/.test(tag)||/^S2(?:[12])?[AB]$/.test(tag)}
 function version(t){if(t.startsWith("S2"))return (t.startsWith("S22")?"V2.0.2":t.startsWith("S21")?"V2.0.1":"V2.0")+" · "+t.slice(-1)+" 槽";const n=Number(t.slice(1).split(".")[0]);return n>=9?"V1.5."+(n+48)+" · "+(t.endsWith(".2")?"旧 C":t.endsWith(".1")?"旧 B":"旧 A"):"V1.5.56 · "+t}
 function timeout(p,ms,label){let t;return Promise.race([p,new Promise((_,r)=>t=setTimeout(()=>r(Error(label+"超时")),ms))]).finally(()=>clearTimeout(t))}
-function dropLink(){state=null;ctl=bat=null;$("version").textContent="—";$("volt").textContent="—";$("health").textContent="—";controls()}
+function dropLink(){
+ state=null;ctl=bat=null;$("health").textContent="—";
+ if(PUBLIC_UI&&checkView)linkLabels(false);
+ else $("version").textContent=$("volt").textContent="—";
+ controls()
+}
 function disconnect(){linkEpoch++;lastClosed=Date.now();dropLink();if(device?.gatt)try{device.gatt.disconnect()}catch(_){}}
 function observe(d){
  if(selectedListener&&device)device.removeEventListener("gattserverdisconnected",selectedListener);
+ if(PUBLIC_UI)selectView(d);
  device=d;selectedListener=()=>{
    if(device!==d||d.gatt.connected)return;
    lastClosed=Date.now();linkEpoch++;dropLink();
-   if(!busy)stage("蓝牙已断开，可以重连或重新搜索原屏幕");
+   if(!busy&&(!PUBLIC_UI||$("notice").hidden))stage("蓝牙已断开，可以重连或重新搜索原屏幕");
  };
  d.addEventListener("gattserverdisconnected",selectedListener);
 }
@@ -336,25 +487,27 @@ if(b.length!==32||hex(b.slice(0,5))!=="454c4b3101"||!tag||((b[25]&15)!==(tag==="
 if(!tag.startsWith("S2")&&supported(tag)&&(b[22]&0xfe)!==(tag.endsWith(".2")?68:tag.endsWith(".1")?66:64))throw Error("运行分区不符");
 if(tag.startsWith("S2")&&(b[22]&0xfe)!==66)throw Error("标准固件状态与分区不符，已停止");
 state={id,tag,panel:!!b[8],ota:!!(b[22]&1),mode:b[7],error:b[9],lamp:b[21]};if(tag.startsWith("S2")&&nativePending())setNativePending(false);$("version").textContent=PUBLIC_UI?version(tag).split(" · ")[0]:version(tag)+(tag==="T18.2"&&PK["native-selector"]?.id==="32305231"&&bridgeReady()?" · 复位修订":"");return state}
-async function voltage(){const v=await timeout(bat.readValue(),10000,"读取电压");const m=v.byteLength===2?v.getUint16(0,true):0;$("volt").textContent=m?(m/1000).toFixed(3)+" V":"无有效读数";return m}
+async function voltage(){const v=await timeout(bat.readValue(),10000,"读取电压");const m=v.byteLength===2?v.getUint16(0,true):0;$("volt").textContent=m>=1500&&m<=3600?formatMV(m):"无有效读数";return m}
 function formatMV(m){return (m/1000).toFixed(3)+" V"}
 async function sampleLegacy(diagnostic=false){
  const selected=device,id=state.id,raw=/^T(?:9|1[0-8])(?:\.[12])?$/.test(state.tag)&&!state.lamp;
+ if(PUBLIC_UI)startCheck(raw?"每次实测电压":"每次参考电压",bridgeReady(),diagnostic);
  let sum=0,min=Infinity,max=0;
  for(let i=0;i<8;i++){
    if(i)await sleep(720);
-   if(diagnostic&&stopCheck)return;
+   if(diagnostic&&stopCheck){if(PUBLIC_UI)finishCheck("检测已停止",false);return}
    if(selected!==device||!device?.gatt.connected||state?.id!==id)throw Error("采样期间连接变化，已停止");
    const ref=await voltage();let m=ref;
    // FF02 is a smoothed display voltage. The legacy T1 temperature
    // response also includes board_battery(), the input to the flash check.
    if(raw){
      await write([0xa1]);const t=await read();
-     if(t.length!==6||t[0]!==84||t[1]!==49)throw Error("未取得即时电压，请等屏幕空闲后重新检测");
+     if(t.length!==6||t[0]!==84||t[1]!==49)throw Object.assign(Error("未取得即时电压，请等屏幕空闲后重新检测"),{invalidReading:true});
      m=dv(t).getUint16(4,true);
    }
-   if(m<1500||m>3600||ref<1500||ref>3600)throw Error("电压读数无效，请检查供电");
+   if(m<1500||m>3600||ref<1500||ref>3600)throw Object.assign(Error("电压读数无效，请检查供电"),{invalidReading:true});
    min=Math.min(min,m);max=Math.max(max,m);sum+=m;
+   if(PUBLIC_UI)showReading(i+1,m,sum/(i+1));
    stage((diagnostic?"只读检测":"旧版升级电压采样")+" "+(i+1)+"/8 · "+(raw?"即时 "+formatMV(m)+" · ":"")+"参考 "+formatMV(ref),undefined,"正在检查电池电量…");
  }
  const summary=(raw?"即时":"参考")+"电压 8 次平均 "+formatMV(sum/8)+" · 最低 "+formatMV(min)+" · 最高 "+formatMV(max);
@@ -362,7 +515,12 @@ async function sampleLegacy(diagnostic=false){
  // Return FF01 to status, and never carry a plan across an identity change.
  await status();
  if(device!==selected||state.id!==id||state.panel||state.mode===1||state.ota)throw Error("采样后检测到版本或忙闲状态变化，请重新连接确认");
- if(!diagnostic&&sum<2800*8)throw Error("旧版升级平均电压不足 2.8 V，未开始写入");
+ if(!diagnostic&&sum<2800*8)throw Object.assign(Error("旧版升级平均电压不足 2.8 V，未开始写入"),{lowVoltage:true});
+ if(PUBLIC_UI){
+   const enough=bridgeReady()?sum>2850*8:sum>=2800*8;
+   finishCheck(diagnostic?(enough?"达到参考值":"低于要求"):"检测通过",enough);
+   if(!diagnostic)stage("旧版电压检查通过",undefined,"电压检测通过，正在准备更新。");
+ }
  return summary;
 }
 async function attach(inspectOnly=false){
@@ -386,9 +544,12 @@ async function attach(inspectOnly=false){
    // Require a fresh, read-only ELK1 status before enabling either writer.
    if(!(selected.name||"").startsWith("Elink-SQ-")&&(!selected.id||knownId!==selected.id))await status(true);
    await status(false);
-   check();knownId=selected.id;try{await voltage()}catch(e){log(e.message)}
+   check();knownId=selected.id;
+   if(PUBLIC_UI){linkLabels(true);$("volt").textContent="—"}
+   try{await voltage()}catch(e){log(e.message)}
    if(state.tag.startsWith("S22")){if(!inspectOnly){try{await readHealth()}catch(e){log("健康状态读取："+e.message)}}else $("health").textContent="本次只检测运行状态"}else $("health").textContent="旧版（无健康记录）";
-   check();$("name").textContent=selected.name||"未命名";log("设备："+$("name").textContent+" · "+version(state.tag)+" · ID "+state.id+" · 参考电压 "+$("volt").textContent+" · 上次状态码 "+state.error);recoveryHint();controls();return state;
+   check();if(PUBLIC_UI&&!route.length)resetNotices();
+   $("name").textContent=selected.name||"未命名";log("设备："+$("name").textContent+" · "+version(state.tag)+" · ID "+state.id+" · 参考电压 "+$("volt").textContent+" · 上次状态码 "+state.error);recoveryHint();controls();return state;
  }catch(e){if(device===selected&&epoch===linkEpoch){disconnect()}throw e}
 }
 async function connectRetry(attempts=3){
@@ -431,6 +592,7 @@ async function inspectRecovery(){
        log("运行版本 "+version(state.tag)+" · ID "+id+" · 上次状态码 "+state.error);
        recoveryHint();
        if(state.panel||state.ota||state.mode===1){stage("屏幕忙，仅读取状态，未中止当前操作");return}
+       if(PUBLIC_UI)resetNotices();
        if(!state.tag.startsWith("S2")&&supported(state.tag))await sampleLegacy(true);
        else await voltage();
        if(stopCheck)break;
@@ -464,7 +626,11 @@ async function packet(op,data=[],expected=null,confirm=true){
  for(let i=0;i<3;i++){if(i)await sleep(i*150);let r;
  try{r=await read()}catch(e){if(!device?.gatt.connected||!transportFault(e)||e.message.includes("超时"))throw e;cause=e;continue}
  if(r.length!==12||hex(r.slice(0,4))!=="45313534"||r[4]!==op)continue;
- if(r[5]){const e=Error((errors[r[5]]||"未知错误")+"（"+r[5]+"）");e.otaCode=r[5];throw e}
+ if(r[5]){
+   const e=Error((errors[r[5]]||"未知错误")+"（"+r[5]+"）");e.otaCode=r[5];e.otaOp=op;
+   if(op===7&&r[5]===4){e.count=r[7];e.meanMV=dv(r).getUint32(8,true)}
+   throw e
+ }
  const pos=op===0?r[7]:dv(r).getUint32(8,true);if(expected===null||pos===expected){if(i||cause)log("已重新读取设备确认，未重复写入");return r}
  if(pos>expected)throw Error("设备写入位置超过预期，禁止提交");
  }const e=Error("设备未确认命令 "+op+"，不重复写入"+(cause?"："+cause.message:""));e.uncertain=true;throw e
@@ -489,9 +655,33 @@ async function healthWait(){
  }
  throw Error("新固件尚未完成健康确认；保留供电，稍后重连读取状态，不要重复升级");
 }
-async function preflight(migration){stage("正在由固件独立采样电压 0/8",undefined,"正在检查电池电量…");let r;
-for(let i=0;i<8;i++){if(i)await sleep(720);r=await packet(7);if(r[7]!==i+1)throw Error("电压采样次数异常");const mv=dv(r).getUint32(8,true);$("volt").textContent=(mv/1000).toFixed(3)+" V（平均）";stage("电压采样 "+(i+1)+"/8 · "+(mv/1000).toFixed(3)+" V",undefined,"正在检查电池电量…")}
-if(migration&&dv(r).getUint32(8,true)<2850)throw Error("迁移电压不足");stage("固件电压检查通过")}
+async function preflight(migration){
+ if(PUBLIC_UI)startCheck("屏幕每次返回的累计均值",migration);
+ stage("正在由固件独立采样电压 0/8",undefined,"正在检查电池电量…");
+ let mv;
+ for(let i=1;i<=8;i++){
+   if(i>1)await sleep(720);
+   let r;
+   try{r=await packet(7)}catch(e){
+     // Some receivers clear the count and voltage before reporting a refusal.
+     if(PUBLIC_UI&&e.count===i&&e.meanMV>=1500&&e.meanMV<=3600)showReading(i,e.meanMV,e.meanMV);
+     throw e;
+   }
+   if(r[7]!==i)throw Error("电压采样次数异常");
+   mv=dv(r).getUint32(8,true);
+   if(mv<1500||mv>3600)throw Error("电压读数无效");
+   if(PUBLIC_UI){showReading(i,mv,mv);$("voltLabel").textContent="检测电压"}
+   $("volt").textContent=formatMV(mv)+"（平均）";
+   stage("电压采样 "+i+"/8 · "+formatMV(mv),undefined,"正在检查电池电量…");
+ }
+ // The screen tests the exact sum before returning a whole-millivolt mean.
+ if(mv<(migration?2850:2800))throw Object.assign(Error("升级平均电压不足"),{lowVoltage:true});
+ if(PUBLIC_UI){
+   finishCheck("检测通过",true);
+   if(migration&&mv===2850)$("checkSource").textContent="屏幕按未取整的均值判定通过，以下累计均值保留到毫伏（V）";
+ }
+ stage("固件电压检查通过",undefined,"电压检测通过，正在准备更新。");
+}
 async function ready(legacy=false){const id=state.id;
  for(let i=0;i<30;i++){
    await status();
@@ -538,12 +728,13 @@ async function data(p,label,opts={}){
 async function reconnect(ids,native=false){
  // The ACK may arrive before the MCU resets. Give the reboot and Windows'
  // asynchronous GATT teardown time to settle; do not create overlapping links.
- stage("等待设备重启和旧蓝牙连接释放",undefined,PUBLIC_UI?"屏幕正在第 "+(publicIndex+1)+" 次重启，请等待自动重连。":"");
+ if(PUBLIC_UI)addUpdate("第 "+(publicIndex+1)+" 次重启，蓝牙会暂时断开，页面将自动重连。");
+ stage("等待设备重启和旧蓝牙连接释放",undefined,PUBLIC_UI?"屏幕正在第 "+(publicIndex+1)+" 次重启，蓝牙会暂时断开，请等待自动重连。":"");
  await sleep(native?18000:9000);await releaseLink();
  const until=Date.now()+(native?180000:105000);
  for(let i=1;i<=(native?14:10)&&Date.now()<until;i++){
    try{stage("正在重新连接升级后的原屏幕 · 第 "+i+" 次");await attach();
-     if(ids.includes(state.id)){log("已确认启动 "+version(state.tag));return}
+     if(ids.includes(state.id)){log("已确认启动 "+version(state.tag));if(PUBLIC_UI)addUpdate("已重新连接，屏幕已启动 "+version(state.tag).split(" · ")[0]+"。");return}
      log("等待目标版本；当前 "+version(state.tag))
    }catch(e){log("重连："+e.message)}
    await releaseLink();await sleep(Math.min(5000,1000*i));
@@ -580,6 +771,7 @@ async function bridge(){
      if(failed&&(!failed.confirmed||retries===2))chunk=chunk>64?64:14;
      opts={strict:true,chunk};
      stage("旧版通信恢复 "+retries+"/2：未进入提交，重连原屏幕后从头传输",PUBLIC_UI?undefined:0,"蓝牙连接中断，正在尝试恢复…");
+     if(PUBLIC_UI)addUpdate("连接中断，正在尝试重连原屏幕（"+retries+"/2）。");
      log("恢复原因："+e.message+" · 兼容包最多 "+chunk+" 字节");
      await releaseLink();await sleep(1500);await connectRetry(3);
      if(device!==original||!state||!supported(state.tag)||state.tag.startsWith("S2"))throw Error("重连后设备或运行版本不符合旧版迁移要求，已停止");
@@ -619,7 +811,8 @@ async function standard(fillBoth=false){
  await preflight(false);await auth(p);await data(p,"填充标准 "+slot+" 槽");await commit(2,[p.id]);await healthWait();
  if(state?.id!==p.id||ONE_CLICK&&fillBoth&&(state.tag!=="S22A"||state.sequence!==2))throw Error("未确认目标槽和启动序号，不重复提交");
  const result=PUBLIC_UI?"升级成功，屏幕已正常启动 V2.0.2":ONE_CLICK&&fillBoth?"V2.0.2 双槽已确认 · 当前 A 槽，B 槽备用":"已重连并确认 "+version(state.tag)+"；后续 OTA 仅写非活动槽";
- stage("完成："+result,100);return result;
+ const summary=PUBLIC_UI&&checkView?.mean?"。最后一步电压检测通过，平均 "+checkView.mean:"";
+ stage("完成："+result+summary,100);return result+summary;
 }
 async function run(){if(!state||!supported(state.tag))return;
 if(needsOldBForWake())throw Error(oldCWarning);
@@ -653,7 +846,12 @@ try{
  return await standard(fillBoth);
 }catch(e){stage("停止："+e.message);if(e.otaCode===7)log("旧固件不能安全释放未知分区，请先备份再线刷恢复，不要强行擦除");throw e}finally{route=[];window.removeEventListener("beforeunload",guard)}}
 async function task(f){if(busy)return;busy=true;controls();let result;
- try{result=await f()}catch(e){log("失败："+e.message);$("stage").textContent=PUBLIC_UI?publicError(e):e.message;if(device?.gatt.connected)disconnect()}
+ try{result=await f()}catch(e){
+   log("失败："+e.message);
+   const keep=PUBLIC_UI&&showFailure(e,f===run);
+   if(!PUBLIC_UI)$("stage").textContent=e.message;
+   if(!keep&&device?.gatt.connected)disconnect();
+ }
  finally{busy=false;controls()}
  if(ONE_CLICK&&f===run&&result&&window.ElinkUpdater?.finish)await window.ElinkUpdater.finish(result);
 }
