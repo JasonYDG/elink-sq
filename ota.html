@@ -121,7 +121,7 @@
 <div id="summary" class="summary" hidden><div>预计总用时<strong id="duration"></strong></div><div>屏幕自动重启<strong id="restarts"></strong></div></div>
 <div id="tips" class="tips"><strong id="risk">升级时请勿断电，否则屏幕可能无法启动，需要返修。</strong>
 <p>开始前请确保电量充足。升级期间请勿取出电池或关闭页面，并保持手机或电脑唤醒。</p>
-<p>请保持蓝牙开启，靠近屏幕。重启时会短暂断开，页面会自动重连，请等待升级成功提示。</p></div>
+<p>连续 3 分钟无操作会自动断开蓝牙。点击“开始升级”后暂停计时，重启时页面会自动重连。</p></div>
 <button id="start" class="primary" disabled>升级至 V2.0.8</button>
 <div class="up-status">
 <p id="stage" role="status" aria-live="polite">等待连接</p>
@@ -362,6 +362,50 @@ function estimate(s,steps=upgradeRoute(s)){
 function risk(first){
  return first?"升级时请勿断电，否则屏幕可能无法启动，需要返修。":"升级时断电或断开蓝牙可能导致更新失败。";
 }
+// The updater owns the Bluetooth link until it hands it back to the console.
+// Waiting for the user to type UPDATE is idle time. An approved run is not.
+const upgradeIdleMs=180000;
+let idleUntil=0,upgradeTimer,closedForIdle=false;
+function canTimeOut(){
+ return state&&device?.gatt.connected&&!route.length&&!checking&&(!busy||!!cancelUpgradeApproval);
+}
+function stopUpgradeTimer(){
+ clearTimeout(upgradeTimer);
+ idleUntil=0;
+}
+function watchUpgradeIdle(deadline=0){
+ stopUpgradeTimer();
+ if(!canTimeOut())return;
+ closedForIdle=false;
+ idleUntil=deadline||Date.now()+upgradeIdleMs;
+ checkUpgradeIdle();
+}
+function checkUpgradeIdle(){
+ if(!idleUntil)return;
+ const remaining=idleUntil-Date.now();
+ if(remaining>0){
+  clearTimeout(upgradeTimer);
+  upgradeTimer=setTimeout(checkUpgradeIdle,remaining);
+  return;
+ }
+ stopUpgradeTimer();
+ if(!canTimeOut())return;
+ const waiting=!!cancelUpgradeApproval,result=state.upgradeResult;
+ closedForIdle=true;
+ disconnect();
+ stage((result?result+"。":"")+"已连续 3 分钟无操作，蓝牙已自动断开。"+
+       (waiting?"升级确认已取消。":"")+"点击“重连原屏幕”可继续。");
+}
+function touchUpgrade(e){
+ if(!idleUntil||!e.isTrusted||document.hidden||(e.type==="pointermove"&&!e.buttons))return;
+ // A suspended tab may see an input event before its overdue timer.
+ if(Date.now()>=idleUntil){checkUpgradeIdle();return}
+ idleUntil=Date.now()+upgradeIdleMs;
+}
+for(const ev of ["pointerdown","pointermove","keydown","input","click","wheel","touchmove"])
+ document.addEventListener(ev,touchUpgrade,{capture:true,passive:true});
+document.addEventListener("visibilitychange",checkUpgradeIdle);
+window.addEventListener("focus",checkUpgradeIdle);
 // One manual confirmation per user-initiated run, including any planned restarts.
 let cancelUpgradeApproval=null;
 function askForUpgrade(steps,bridgeOnly=false){
@@ -398,6 +442,7 @@ function askForUpgrade(steps,bridgeOnly=false){
   function done(accepted){
    if(events.signal.aborted)return;
    const allowed=accepted&&dialog.open&&ready()&&current();
+   stopUpgradeTimer();
    events.abort();cancelUpgradeApproval=null;
    typed=field.value="";begin.disabled=true;
    if(dialog.open)dialog.close();
@@ -405,6 +450,7 @@ function askForUpgrade(steps,bridgeOnly=false){
   }
   const cancel=()=>done(false);
   cancelUpgradeApproval=cancel;
+  watchUpgradeIdle();
   on(el("fwCancel"),"click",cancel);
   on(dialog,"cancel",e=>{e.preventDefault();cancel()});
   on(dialog,"close",()=>{if(!dialog.open)cancel()});
@@ -422,7 +468,7 @@ function askForUpgrade(steps,bridgeOnly=false){
   on(begin,"click",()=>{if(ready()&&!begin.disabled)done(true)});
   update();
   try{dialog.showModal();field.focus({preventScroll:true})}
-  catch(error){events.abort();cancelUpgradeApproval=null;reject(error)}
+  catch(error){stopUpgradeTimer();events.abort();cancelUpgradeApproval=null;reject(error)}
  })
 }
 function timingCard(s,steps){
@@ -569,7 +615,7 @@ function supported(tag){return /^T(?:[4-9]|1[0-8])(?:\.[12])?$/.test(tag)||/^S2(
 function version(t){if(t==="T1")return "V1.5.56 · 152×152";if(t.startsWith("S2"))return (t.startsWith("S28")?"V2.0.8":t.startsWith("S27")?"V2.0.7":t.startsWith("S26")?"V2.0.6":t.startsWith("S25")?"V2.0.5":t.startsWith("S24")?"V2.0.4":t.startsWith("S23")?"V2.0.3":t.startsWith("S22")?"V2.0.2":t.startsWith("S21")?"V2.0.1":"V2.0")+" · "+t.slice(-1)+" 槽";const n=Number(t.slice(1).split(".")[0]);return n>=9?"V1.5."+(n+48)+" · "+(t.endsWith(".2")?"旧 C":t.endsWith(".1")?"旧 B":"旧 A"):"V1.5.56 · "+t}
 function timeout(p,ms,label){let t;return Promise.race([p,new Promise((_,r)=>t=setTimeout(()=>r(Error(label+"超时")),ms))]).finally(()=>clearTimeout(t))}
 function dropLink(){
- cancelUpgradeApproval?.();
+ stopUpgradeTimer();cancelUpgradeApproval?.();
  state=null;ctl=bat=null;$("health").textContent="—";
  if(PUBLIC_UI&&checkView)linkLabels(false);
  else $("version").textContent=$("volt").textContent="—";
@@ -580,8 +626,8 @@ function observe(d){
  if(selectedListener&&device)device.removeEventListener("gattserverdisconnected",selectedListener);
  if(PUBLIC_UI)selectView(d);
  device=d;selectedListener=()=>{
-   if(device!==d||d.gatt.connected)return;
-   const waiting=!!cancelUpgradeApproval;
+   if(device!==d||d.gatt.connected||closedForIdle&&!state)return;
+   const waiting=!!cancelUpgradeApproval,deadline=idleUntil;
    const retry=!!state&&(!busy||waiting)&&!route.length&&!checking&&!document.hidden&&
     (!PUBLIC_UI||$("notice").hidden)&&(!document.getElementById("autoLink")||document.getElementById("autoLink").checked);
    lastClosed=Date.now();linkEpoch++;dropLink();
@@ -589,7 +635,7 @@ function observe(d){
     const epoch=linkEpoch;
      const rejoin=()=>{
        if(device!==d||epoch!==linkEpoch||d.gatt.connected||document.hidden)return;
-       task(async()=>{await connectRetry();stage("已重连原屏幕，已重新读取固件版本。")})
+       task(async()=>{await connectRetry();stage("已重连原屏幕，已重新读取固件版本。")},deadline)
      };
      if(waiting)setTimeout(rejoin,0);else rejoin()
    }else if(!busy&&(!PUBLIC_UI||$("notice").hidden))stage("蓝牙已断开，可以重连或重新搜索原屏幕");
@@ -1125,7 +1171,7 @@ async function standard(fillBoth=false){
  if(state?.id!==p.id||ONE_CLICK&&fillBoth&&(state.tag!=="S28A"||state.sequence!==2))throw Error("未确认目标槽和启动序号，不重复提交");
  const result=PUBLIC_UI?"升级成功，屏幕已正常启动 V2.0.8":ONE_CLICK&&fillBoth?"V2.0.8 双槽已确认 · 当前 A 槽，B 槽备用":"已重连并确认 "+version(state.tag)+"；后续 OTA 仅写非活动槽";
  const summary=PUBLIC_UI&&checkView?.mean?"。最后一步电压检测通过，平均 "+checkView.mean:"";
- stage("完成："+result+summary,100);return result+summary;
+ state.upgradeResult=result;stage("完成："+result+summary,100);return result+summary;
 }
 async function run(){if(!state||!supported(state.tag))return;
 if(needsOldBForWake())throw Error(oldCWarning);
@@ -1141,7 +1187,8 @@ if(ONE_CLICK&&latest()){
 const fillBoth=ONE_CLICK&&(migration||initialB());
 const planned=upgradeRoute(state);
 if(!await askForUpgrade(planned)){
- stage(state&&device?.gatt.connected?"已取消，未开始升级。":"蓝牙已断开，升级确认已取消。");return;
+ if(!closedForIdle)stage(state&&device?.gatt.connected?"已取消，未开始升级。":"蓝牙已断开，升级确认已取消。");
+ return;
 }
 const guard=e=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",guard);
 try{
@@ -1156,14 +1203,14 @@ try{
  if(migration)await migrate();
  return await standard(fillBoth);
 }catch(e){stage("停止："+e.message);if(e.otaCode===7)log("旧固件不能安全释放未知分区，请先备份再线刷恢复，不要强行擦除");throw e}finally{route=[];window.removeEventListener("beforeunload",guard)}}
-async function task(f){if(busy)return;busy=true;controls();let result;
+async function task(f,deadline=0){if(busy)return;stopUpgradeTimer();busy=true;controls();let result;
  try{result=await f()}catch(e){
    log("失败："+e.message);
    const keep=PUBLIC_UI&&showFailure(e,f===run);
    if(!PUBLIC_UI)$("stage").textContent=e.message;
    if(!keep&&device?.gatt.connected)disconnect();
  }
- finally{busy=false;controls()}
+ finally{busy=false;controls();watchUpgradeIdle(deadline)}
  if(ONE_CLICK&&f===run&&result&&window.ElinkUpdater?.finish)await window.ElinkUpdater.finish(result);
 }
 $("scan").onclick=()=>task(()=>choose(false));$("all").onclick=()=>task(()=>choose(true));$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>task(()=>choose(false,true));$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
