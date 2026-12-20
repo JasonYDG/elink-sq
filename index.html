@@ -186,6 +186,27 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 #quickTiming{font-size:14px;margin:12px 0 0;color:#80301f;font-weight:550}
 #otaConsole .sq-up .identity{grid-template-columns:1.6fr 1fr 1fr}
 @media(max-width:620px){#otaConsole .sq-up .identity{grid-template-columns:1fr 1fr}}
+#fwConsent{box-sizing:border-box;width:min(440px,calc(100% - 28px));max-width:none;max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);padding:24px;margin:auto;overflow:auto;overscroll-behavior:contain;border:1px solid #e6dfd4;border-radius:18px;background:#fffefa;color:#302921;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 24px 70px #30292130}
+#fwConsent::backdrop{background:rgba(40,32,27,.48)}
+#fwConsent h2{font-size:20px;font-weight:650;margin:0 0 14px}
+#fwConsent .fw-device{padding:12px 15px;border-radius:10px;background:#f6f2ec;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#fwScreen{font-size:16px}
+#fwVersions{font-weight:600;margin:2px 0}
+#fwTiming,#fwCare{font-size:14px;color:#6b5d52}
+#fwConsent #fwRisk{color:#9d3420;font-weight:600;margin:14px 0 4px}
+#fwConsent #fwCare{margin:0}
+#fwConsent label{display:block;font-size:15px;font-weight:600;margin:18px 0 7px;color:#302921}
+#fwConsent label strong{font:700 17px/1.4 Consolas,monospace;letter-spacing:.055em;color:#a23520}
+#fwConsent #fwWord{box-sizing:border-box;display:block;width:100%;min-width:0;height:46px;padding:8px 12px;border:1px solid #c6b8ac;border-radius:9px;background:white;color:#302921;font:600 20px/1.3 Consolas,monospace;letter-spacing:.12em;text-transform:none}
+#fwConsent #fwWord:focus,#fwConsent button:focus-visible{outline:3px solid #b73d2733;outline-offset:1px;border-color:#b73d27}
+#fwFeedback{min-height:21px;margin:6px 0 16px;color:#75695e;font-size:13px}
+#fwFeedback[data-state=error]{color:#a32f1f}
+#fwFeedback[data-state=ready]{color:#25654b}
+#fwConsent .fw-actions{display:flex;gap:10px;justify-content:flex-end}
+#fwConsent button{min-height:44px;padding:9px 21px;font-size:15px;font-weight:600;line-height:1.4}
+#fwConsent #fwBegin{color:white;background:#b73d27;border-color:#b73d27}
+#fwConsent #fwBegin:disabled{opacity:1;background:#e7e0d8;color:#76685c;border-color:#e7e0d8;cursor:not-allowed}
+@media(max-width:500px){#fwConsent{padding:18px}#fwConsent .fw-device{padding:10px 12px}#fwConsent button{flex:1;padding:9px 8px}}
 </style></head><body>
 <dialog class="card" id="clockWarning" aria-labelledby="clockTitle" aria-describedby="clockRisk clockTip">
 <h2 id="clockTitle">时钟使用提醒</h2>
@@ -198,7 +219,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <section class="card device">
 <div class="connection">
 <dl><div><dt>蓝牙设备</dt><dd id="name">未选择</dd></div><div><dt>固件</dt><dd id="fw">—</dd></div><div><dt>电池电压</dt><dd id="volts">—</dd></div><div><dt>当前画面</dt><dd id="mode">—</dd></div></dl>
-<div class="actions"><button class="primary" id="find">连接 SQ 屏幕</button><button id="quickOTA" class="primary" hidden disabled>一键升级至 V2.0.8</button><button id="retry" hidden>重连原屏</button><button id="read" disabled>读取状态</button><button id="off" disabled>断开</button></div>
+<div class="actions"><button class="primary" id="find">连接 SQ 屏幕</button><button id="quickOTA" class="primary" hidden disabled>升级至 V2.0.8</button><button id="retry" hidden>重连原屏</button><button id="read" disabled>读取状态</button><button id="off" disabled>断开</button></div>
 </div>
 <p id="quickTiming" role="status" hidden></p><div class="prefs">
 <div id="nameGroup"><label for="devName">设备名称</label><div id="sqName"><span>Elink-SQ-</span><input id="devName" type="text" placeholder="后缀" aria-label="设备名称后缀" aria-describedby="prefNote" pattern="[A-Za-z0-9]{1,8}" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" disabled></div><button id="saveName" disabled>保存名称</button><button class="link" id="resetName" disabled>恢复默认</button></div>
@@ -308,7 +329,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <details><summary>怎样使用倒计时？</summary><p>选择目标日期和提醒日程。网页自动加上“距离”，只需输入日程内容，留空时显示“目标日”。一行最多放 8 个汉字或 17 个英文字母、数字，混排时根据剩余宽度提示。V1.5.61 支持自定义日程，V1.5.60 仅支持日期。每天午夜自动更新，断开蓝牙也能继续，到期显示“已到期”。换页或断电重启后需重新发送。</p></details><details><summary>时钟出现竖纹或残影怎么办？</summary><p>点“立即全刷时钟”。观察分钟个位变化和 09 到 10 这样的进位。若仍有竖纹，选择关闭快刷并保存，然后立即全刷。记录页面上显示的电压和上次刷新方式。</p></details>
 <details><summary>照片怎样搭配自动换日的日历？</summary><p>使用新版固件时，打开挂件图库选择图片日历、图片周历或图片月历，再选图并拖动取景。日历自动排版，不会带入挂件落款。发送完成后，设备按已应用的时区在午夜更新日期，网页可以关闭。只保留当前画面，换页、重启或断电后需重新发送。保存 PNG 得到当前日期的静态预览。</p><p>切回“纯图片”可添加落款，选择位置、字号和底色。横排与竖排都使用原生中文文泉驿点阵和西文 Terminus。位置和字号决定可用长度，若放不下可切换 12 像素或较长的边。</p></details>
 <details><summary>书包挂件怎样制作？</summary><p>选择预置图案，或导入本地照片。可拖动、放大、旋转，也可以加昵称。为保护个人信息，建议避免在挂件上显示真实姓名、学校和住址。保存 PNG 可以留作下次使用。照片不会上传。</p></details>
-<details><summary>怎样升级固件？</summary><p>连接屏幕后，点击“一键升级至 V2.0.8”。确认前会显示预计用时和自动重启次数。旧版通常需要 5–22 分钟、自动重启 2–5 次。从 V2.0 至 V2.0.7 升级通常需要 2–5 分钟、自动重启 1 次。蓝牙信号弱时可能需要更久。</p><p>固件已包含在网页内。升级时自动选择包长，V2.0.4 起支持连续写入。进度按屏幕实际确认的字节计算。请确保电量充足，保持页面开启和设备唤醒。每次重启时，蓝牙会短暂断开，页面会自动重连。请等到页面提示升级成功。</p></details>
+<details><summary>怎样升级固件？</summary><p>连接屏幕后，点击“升级至 V2.0.8”。核对屏幕名称、预计用时和重启次数，手动输入大写 UPDATE，再点击“开始升级”。取消或断线后须重新输入。旧版通常需要 5–22 分钟、自动重启 2–5 次。从 V2.0 至 V2.0.7 升级通常需要 2–5 分钟、自动重启 1 次。蓝牙信号弱时可能需要更久。</p><p>固件已包含在网页内。升级时自动选择包长，V2.0.4 起支持连续写入。进度按屏幕实际确认的字节计算。请确保电量充足，保持页面开启和设备唤醒。每次重启时，蓝牙会短暂断开，页面会自动重连。请等到页面提示升级成功。</p></details>
 <details><summary>升级中断或电量不足怎么办？</summary><p>升级时取出电池可能导致屏幕无法启动，需要返修。若开始前提示电量不足，请换上电量充足的电池。</p><p>若升级中断，请保持供电，靠近屏幕，在“固件升级”里重新连接原屏幕检查版本。不要反复点击升级。如果仍未恢复，请复制升级记录并联系售后。</p></details>
 <details><summary>蓝牙排查与 J-Link 日志</summary>
 <p>关闭其他已连接这块屏的网页或应用。把屏幕放在电脑旁，等首页刷新结束，再搜索 30 秒。设备名称可能没有版本后缀。</p>
@@ -338,7 +359,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <div id="ota22-tips" class="tips"><strong id="ota22-risk">升级时请勿断电，否则屏幕可能无法启动，需要返修。</strong>
 <p>开始前请确保电量充足。升级期间请勿取出电池或关闭页面，并保持手机或电脑唤醒。</p>
 <p>请保持蓝牙开启，靠近屏幕。重启时会短暂断开，页面会自动重连，请等待升级成功提示。</p></div>
-<button id="ota22-start" class="primary" disabled>一键升级至 V2.0.8</button>
+<button id="ota22-start" class="primary" disabled>升级至 V2.0.8</button>
 <div class="up-status">
 <p id="ota22-stage" role="status" aria-live="polite">等待连接</p>
 <span id="ota22-overall" hidden>总进度 <strong id="ota22-percent">0%</strong></span>
@@ -356,6 +377,24 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <pre id="ota22-log" hidden></pre></details>
 <div hidden><span id="ota22-health"></span><button id="ota22-legacy" disabled></button><input id="ota22-strict" type="checkbox" disabled></div>
 <footer>Elink-SQ 1.54 英寸方屏 · V2.0.8</footer></div></main>
+<dialog id="fwConsent" aria-labelledby="fwTitle" aria-describedby="fwScreen fwTiming fwRisk">
+  <h2 id="fwTitle">确认固件升级</h2>
+  <div class="fw-device">
+    <strong id="fwScreen" dir="auto"></strong>
+    <div id="fwVersions"></div>
+    <div id="fwTiming"></div>
+  </div>
+  <p id="fwRisk"></p>
+  <p id="fwCare"></p>
+  <label for="fwWord">请手动输入大写 <strong>UPDATE</strong> 确认</label>
+  <input type="text" id="fwWord" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="fwFeedback" autofocus>
+  <div id="fwFeedback" role="status" aria-live="polite"></div>
+  <div class="fw-actions">
+    <button type="button" id="fwCancel">取消</button>
+    <button type="button" class="primary" id="fwBegin" disabled>开始升级</button>
+  </div>
+</dialog>
+
 <script>
 "use strict";
 const $=id=>document.getElementById(id), tiles=[...document.querySelectorAll("[data-view]")],navs=[...document.querySelectorAll("nav button")], lamps=[...document.querySelectorAll("[data-led]")];
@@ -973,7 +1012,7 @@ function update(){
  $("find").hidden=ok;
  $("quickOTA").hidden=!ok||!modern(s)||s.tag==="S28A";
  $("quickOTA").disabled=!free||wireActive||recovering;
- $("quickOTA").textContent=s?.tag==="S28B"?"检查升级状态":s?.tag?.endsWith(".2")&&s.id!=="31d5044b"?"查看恢复方式":"一键升级至 V2.0.8";
+ $("quickOTA").textContent=s?.tag==="S28B"?"检查升级状态":s?.tag?.endsWith(".2")&&s.id!=="31d5044b"?"查看恢复方式":"升级至 V2.0.8";
  const timing=ok&&!$("quickOTA").hidden?window.ElinkUpdater?.preview(s):"";
  $("quickTiming").textContent=timing||"";$("quickTiming").hidden=!timing;
  const countOK=key!==16||countPaint();
@@ -2071,9 +2110,68 @@ function estimate(s,steps=upgradeRoute(s)){
 function risk(first){
  return first?"升级时请勿断电，否则屏幕可能无法启动，需要返修。":"升级时断电或断开蓝牙可能导致更新失败。";
 }
-function releasePrompt(steps){
- const timing=estimate(state,steps);
- return (device.name||"原屏幕")+" · 升级至 V2.0.8\n"+timing.text+"。\n\n"+risk(steps.length>1)+"\n"+care+"\n"+reconnectNote+"\n\n现在开始升级？";
+// One manual confirmation per user-initiated run, including any planned restarts.
+let cancelUpgradeApproval=null;
+function askForUpgrade(steps,bridgeOnly=false){
+ const el=id=>document.getElementById(id);
+ const dialog=el("fwConsent"),field=el("fwWord"),begin=el("fwBegin"),feedback=el("fwFeedback");
+ const selected=device,epoch=linkEpoch,original=state,word="UPDATE";
+ const current=()=>selected===device&&epoch===linkEpoch&&original===state&&!!device?.gatt.connected&&!!ctl;
+ if(!original||!current()||cancelUpgradeApproval||dialog.open)return Promise.resolve(false);
+ el("fwScreen").textContent=selected.name||"当前屏幕";
+ el("fwVersions").textContent=initialB()?"V2.0.8 · 继续完成上次升级":
+  version(original.tag).split(" · ")[0]+" → "+(bridgeOnly?"V1.5.66":"V2.0.8");
+ el("fwTiming").textContent=bridgeOnly?"仅升级过渡固件，保留原厂引导分区。":estimate(original,steps).text;
+ el("fwRisk").textContent=risk(steps.length>1);
+ el("fwCare").textContent=care+reconnectNote;
+ field.value="";begin.disabled=true;
+ const events=new AbortController();
+ const on=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal});
+ return new Promise((resolve,reject)=>{
+  let typed="";
+  function ready(){return typed===word&&field.value===word}
+  function update(message=""){
+   const wrong=!!message||!word.startsWith(typed);
+   begin.disabled=!ready();
+   field.setAttribute("aria-invalid",String(wrong));
+   feedback.dataset.state=wrong?"error":ready()?"ready":"";
+   feedback.textContent=message||(wrong?"请准确输入大写 UPDATE，不要加空格。":
+    ready()?"输入正确，点击「开始升级」后才会写入。":"区分大小写，不支持粘贴或拖入。")
+  }
+  function reset(e){
+   e.preventDefault();
+   typed=field.value="";
+   update("请逐字输入大写 UPDATE，不支持粘贴或拖入。")
+  }
+  function done(accepted){
+   if(events.signal.aborted)return;
+   const allowed=accepted&&dialog.open&&ready()&&current();
+   events.abort();cancelUpgradeApproval=null;
+   typed=field.value="";begin.disabled=true;
+   if(dialog.open)dialog.close();
+   resolve(allowed)
+  }
+  const cancel=()=>done(false);
+  cancelUpgradeApproval=cancel;
+  on(el("fwCancel"),"click",cancel);
+  on(dialog,"cancel",e=>{e.preventDefault();cancel()});
+  on(dialog,"close",()=>{if(!dialog.open)cancel()});
+  on(window,"pagehide",cancel);
+  on(field,"paste",reset);on(field,"drop",reset);
+  on(field,"keydown",e=>{if(e.key==="Enter")e.preventDefault()});
+  const direct=e=>e.isTrusted&&(e.inputType==="insertText"&&e.data?.length===1||
+                              e.inputType?.startsWith("delete"));
+  on(field,"beforeinput",e=>{if(field.value!==typed||!direct(e))reset(e)});
+  on(field,"input",e=>{
+   if(!direct(e)||field.value.length>typed.length+1)return reset(e);
+   typed=field.value;
+   update()
+  });
+  on(begin,"click",()=>{if(ready()&&!begin.disabled)done(true)});
+  update();
+  try{dialog.showModal();field.focus({preventScroll:true})}
+  catch(error){events.abort();cancelUpgradeApproval=null;reject(error)}
+ })
 }
 function timingCard(s,steps){
  const e=estimate(s,steps);
@@ -2095,7 +2193,7 @@ function renderRelease(ok){
    blocked?blockedMessage:!supported(state.tag)?"这块屏幕不支持在线升级，请联系售后。":
    initialB()?"还差最后一步，继续即可完成升级。":latest()?
     (state.health===1&&state.sequence>1?"当前已是最新版，无需升级。":"请先检查上次升级是否完成。"):
-    "本次升级预计用时已包含重启和重连。蓝牙信号弱时可能需要更久。";
+    "用时已包含重启和重连。请在确认框中手动输入大写 UPDATE 后开始升级。";
  if(offer)timingCard(state,upgradeRoute(state));
  else if(!ok)$("risk").textContent=risk(true);
  $("start").hidden=!ok||blocked||pending||!supported(state.tag);
@@ -2210,7 +2308,7 @@ $("again").disabled=busy||!device||ok;$("fresh").disabled=busy||!device||ok;$("o
  else if(ONE_CLICK){
    const done=ok&&latest()&&state.health===1&&state.sequence>1;
    $("start").disabled=$("start").disabled||done;
-   $("start").textContent=done?"已是 V2.0.8":initialB()?(PUBLIC_UI?"继续完成升级":"继续补齐 A 槽"):latest()?"检查升级状态":"一键升级至 V2.0.8";
+   $("start").textContent=done?"已是 V2.0.8":initialB()?(PUBLIC_UI?"继续完成升级":"继续补齐 A 槽"):latest()?"检查升级状态":"升级至 V2.0.8";
  }else if(ok&&state.tag.startsWith("S2"))$("start").textContent=PK["standard-A28"]?"升级非活动槽至 V2.0.8":PK["standard-A21"]?"升级非活动槽至 V2.0.1":"初始化或更新非活动槽";
  else $("start").textContent="开始迁移并初始化双槽";
  $("legacy").disabled=busy||!ok||!supported(state.tag)||bridgeReady()||state.tag.startsWith("S2")||nativePending()
@@ -2219,6 +2317,7 @@ function supported(tag){return /^T(?:[4-9]|1[0-8])(?:\.[12])?$/.test(tag)||/^S2(
 function version(t){if(t==="T1")return "V1.5.56 · 152×152";if(t.startsWith("S2"))return (t.startsWith("S28")?"V2.0.8":t.startsWith("S27")?"V2.0.7":t.startsWith("S26")?"V2.0.6":t.startsWith("S25")?"V2.0.5":t.startsWith("S24")?"V2.0.4":t.startsWith("S23")?"V2.0.3":t.startsWith("S22")?"V2.0.2":t.startsWith("S21")?"V2.0.1":"V2.0")+" · "+t.slice(-1)+" 槽";const n=Number(t.slice(1).split(".")[0]);return n>=9?"V1.5."+(n+48)+" · "+(t.endsWith(".2")?"旧 C":t.endsWith(".1")?"旧 B":"旧 A"):"V1.5.56 · "+t}
 function timeout(p,ms,label){let t;return Promise.race([p,new Promise((_,r)=>t=setTimeout(()=>r(Error(label+"超时")),ms))]).finally(()=>clearTimeout(t))}
 function dropLink(){
+ cancelUpgradeApproval?.();
  state=null;ctl=bat=null;$("health").textContent="—";
  if(PUBLIC_UI&&checkView)linkLabels(false);
  else $("version").textContent=$("volt").textContent="—";
@@ -2230,11 +2329,17 @@ function observe(d){
  if(PUBLIC_UI)selectView(d);
  device=d;selectedListener=()=>{
    if(device!==d||d.gatt.connected)return;
-   const retry=!!state&&!busy&&!route.length&&!checking&&!document.hidden&&
+   const waiting=!!cancelUpgradeApproval;
+   const retry=!!state&&(!busy||waiting)&&!route.length&&!checking&&!document.hidden&&
     (!PUBLIC_UI||$("notice").hidden)&&(!document.getElementById("autoLink")||document.getElementById("autoLink").checked);
    lastClosed=Date.now();linkEpoch++;dropLink();
    if(retry){
-    task(async()=>{await connectRetry();stage("已重连原屏幕，已重新读取固件版本。")})
+    const epoch=linkEpoch;
+     const rejoin=()=>{
+       if(device!==d||epoch!==linkEpoch||d.gatt.connected||document.hidden)return;
+       task(async()=>{await connectRetry();stage("已重连原屏幕，已重新读取固件版本。")})
+     };
+     if(waiting)setTimeout(rejoin,0);else rejoin()
    }else if(!busy&&(!PUBLIC_UI||$("notice").hidden))stage("蓝牙已断开，可以重连或重新搜索原屏幕");
  };
  d.addEventListener("gattserverdisconnected",selectedListener);
@@ -2782,11 +2887,9 @@ if(ONE_CLICK&&latest()){
  }
 }
 const fillBoth=ONE_CLICK&&(migration||initialB());
-const action=migration?"首次迁移将自动完成双槽安装，期间会重连。原厂引导提交时断电有风险，请确认供电稳定并保持页面打开。":
- fillBoth?"将自动补齐 A 槽并保留已确认的 B 槽，不改引导器。":"仅更新非活动槽，保留当前固件，不改引导器。";
-const planned=ONE_CLICK?upgradeRoute(state):[];
-if(!confirm(PUBLIC_UI?releasePrompt(planned):(device.name||"原屏幕")+" · "+version(state.tag)+"\n"+action+"\n继续升级？")){
- if(PUBLIC_UI)stage("已取消，未开始升级。");return;
+const planned=upgradeRoute(state);
+if(!await askForUpgrade(planned)){
+ stage(state&&device?.gatt.connected?"已取消，未开始升级。":"蓝牙已断开，升级确认已取消。");return;
 }
 const guard=e=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",guard);
 try{
@@ -2811,7 +2914,7 @@ async function task(f){if(busy)return;busy=true;controls();let result;
  finally{busy=false;controls()}
  if(ONE_CLICK&&f===run&&result&&window.ElinkUpdater?.finish)await window.ElinkUpdater.finish(result);
 }
-$("scan").onclick=()=>task(()=>choose(false));$("all").onclick=()=>task(()=>choose(true));$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>task(()=>choose(false,true));$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(confirm("仅升级到 V1.5.66，不改变原厂引导分区。继续？")){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
+$("scan").onclick=()=>task(()=>choose(false));$("all").onclick=()=>task(()=>choose(true));$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>task(()=>choose(false,true));$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
 $("recover").onclick=()=>task(inspectRecovery);
 $("stopCheck").onclick=()=>{stopCheck=true;controls();stage("正在停止，等待当前蓝牙请求结束")};
 if(!navigator.bluetooth)stage("使用支持 Web Bluetooth 的本机 Chrome/Edge 浏览器打开此 HTML。");
