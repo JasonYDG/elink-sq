@@ -207,6 +207,15 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 #fwConsent #fwBegin{color:white;background:#b73d27;border-color:#b73d27}
 #fwConsent #fwBegin:disabled{opacity:1;background:#e7e0d8;color:#76685c;border-color:#e7e0d8;cursor:not-allowed}
 @media(max-width:500px){#fwConsent{padding:18px}#fwConsent .fw-device{padding:10px 12px}#fwConsent button{flex:1;padding:9px 8px}}
+#locate{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:#246446;border-color:#b8d5c2;background:#f0f8f2}
+#locate:not(:disabled):hover{color:#164c32;border-color:#458461;background:#e5f3e8}
+#locate svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#locate[aria-busy=true]{opacity:1;cursor:progress}
+#locate.lit svg path:first-child{fill:#56bc76}
+@media(max-width:445px){
+ .connection .actions:has(#locate:not([hidden])) button{flex:auto}
+ .connection .actions:has(#quickOTA:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+}
 </style></head><body>
 <dialog class="card" id="clockWarning" aria-labelledby="clockTitle" aria-describedby="clockRisk clockTip">
 <h2 id="clockTitle">时钟使用提醒</h2>
@@ -219,7 +228,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <section class="card device">
 <div class="connection">
 <dl><div><dt>蓝牙设备</dt><dd id="name">未选择</dd></div><div><dt>固件</dt><dd id="fw">—</dd></div><div><dt>电池电压</dt><dd id="volts">—</dd></div><div><dt>当前画面</dt><dd id="mode">—</dd></div></dl>
-<div class="actions"><button class="primary" id="find">连接 SQ 屏幕</button><button id="quickOTA" class="primary" hidden disabled>升级至 V2.0.8</button><button id="retry" hidden>重连原屏</button><button id="read" disabled>读取状态</button><button id="off" disabled>断开</button></div>
+<div class="actions"><button class="primary" id="find">连接 SQ 屏幕</button><button id="quickOTA" class="primary" hidden disabled>升级至 V2.0.8</button><button id="retry" hidden>重连原屏</button><button type="button" id="locate" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17v-1a6 6 0 1 1 6 0v1z"/><path d="M9.5 20h5M11 22h2M12 1v1M3.5 4l1.4 1.4M20.5 4l-1.4 1.4M1 11h2m18 0h2"/></svg><span>闪灯识别</span></button><button id="read" disabled>读取状态</button><button id="off" disabled>断开</button></div>
 </div>
 <p id="quickTiming" role="status" hidden></p><div class="prefs">
 <div id="nameGroup"><label for="devName">设备名称</label><div id="sqName"><span>Elink-SQ-</span><input id="devName" type="text" placeholder="后缀" aria-label="设备名称后缀" aria-describedby="prefNote" pattern="[A-Za-z0-9]{1,8}" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" disabled></div><button id="saveName" disabled>保存名称</button><button class="link" id="resetName" disabled>恢复默认</button></div>
@@ -317,7 +326,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 <section id="help" class="card" hidden><h2>使用帮助</h2>
 <details open><summary>怎样连接和切换画面？</summary><p>直接用电脑上的 Chrome 或 Edge 打开本文件，启用蓝牙。点击“连接 SQ 屏幕”，列表只显示 Elink-SQ- 开头的设备。旧屏或自定义名称请点“显示全部蓝牙设备”，选择自己的屏幕。连接后仍会核对机型和固件。</p><p>连接时读取设备信息，新版同时读取方向和芯片温度。发送时钟和日历时，按“刷新与省电”中已应用的时区校时。若正在刷新开机首页，请等刷新完成后再发送画面。部分旧版仅支持月历、时钟和图片。</p></details>
 <details><summary>如何启用每日英语？</summary><p>在“屏幕画面”里选择“每日英语”。V2.0.8 支持从 18 个类目任选一个开始，也可保留原版日期顺序。确认预览后点击“启用每日英语”。首次启用会同步压缩词库并校时，预览其他日期不会改变设备时间。</p><p>261 个职场词条，周一至周五每天一条，周末复习周五的词。屏幕右上角显示当前进度。自选顺序会学完一类再进入下一类，全部学完后循环。每台屏独立保存起始设置，按经过的工作日计算进度，不另算节假日和调休。</p><p>再次启用时默认延续进度。勾选“从本类第一词重新开始”可以重学，选择“原版日期顺序”可取消自选设置。两种操作均在点击启用后生效。</p><p>断开蓝牙或关闭网页后仍会更新。切换画面无需重传。词库保存在运行内存中，重启、升级或换电池后请重新启用。V2.0.6 可继续使用 90 条词库，V2.0.7 可继续使用原有的 261 条词库。</p></details>
-<details><summary>区分多块方屏与调整方向</summary><p>前缀固定为 Elink-SQ-。默认后缀为每台屏幕蓝牙地址的末六位。V2.0.8 首页居中显示完整蓝牙地址。改名只改变蓝牙名称，地址保持不变。新固件可自定义 1～8 位英文字母或数字，填好后点击“保存名称”。V1.5.60 及更早版本最多 7 位。不能输入空格、中文、短横线或下划线。点击“恢复默认”可恢复蓝牙地址末六位。新名称从下次广播起生效，系统可能暂时缓存旧名。旧名称会保留至你主动改名。</p><p>选择方向即可查看预览，点“应用方向”后屏幕顺时针旋转，所有页面及图片都会沿用。名称和方向断电后保留。图库内的“图片转 90°”只修改当前图片。</p></details>
+<details><summary>区分多块方屏与调整方向</summary><p>连接后，点击“读取状态”旁的“闪灯识别”，当前屏幕的绿灯会短闪三次，画面不变。V1.5.59 及以上版本支持此功能。若指示灯已经点亮，请等灯熄灭后再试。灯色不符时，可在“灯光温度”中校对灯色。</p><p>前缀固定为 Elink-SQ-。默认后缀为每台屏幕蓝牙地址的末六位。V2.0.8 首页居中显示完整蓝牙地址。改名只改变蓝牙名称，地址保持不变。新固件可自定义 1～8 位英文字母或数字，填好后点击“保存名称”。V1.5.60 及更早版本最多 7 位。不能输入空格、中文、短横线或下划线。点击“恢复默认”可恢复蓝牙地址末六位。新名称从下次广播起生效，系统可能暂时缓存旧名。旧名称会保留至你主动改名。</p><p>选择方向即可查看预览，点“应用方向”后屏幕顺时针旋转，所有页面及图片都会沿用。名称和方向断电后保留。图库内的“图片转 90°”只修改当前图片。</p></details>
 <details><summary>自动重连与省电</summary><p>首次连接请选择自己的屏幕。默认开启自动重连。意外断线后，工作台只尝试连接同一台设备，最多尝试 6 次。重连时重新核对固件和状态，不会重复发送画面。若仍未连接，靠近屏幕后点“重连原屏”。</p><p>3 分钟无操作会自动断开以省电，传图、刷新和升级不受影响。返回本页或继续操作时会尝试恢复连接。浏览器允许读取已授权设备时，刷新本标签页也能重连。手动断开、停止重连或关闭本页后不会继续尝试。</p><p>如需换屏，请先断开，再点击“连接 SQ 屏幕”。升级过程中由升级页面单独处理重启和重连，请保持页面打开。</p></details>
 <details><summary>升级后工作台无法识别屏幕？</summary><p>先看工作台标题中的版本号。旧版离线文件不会自动更新，请使用随固件发布的新版工作台，关闭旧标签页后重新连接。旧名称可用“显示全部蓝牙设备”。无需为了识别问题重复刷机。</p></details>
 <details id="wireHelp"><summary>蓝牙能连接，但 J-Link 没有检测到屏幕</summary>
@@ -1007,6 +1016,7 @@ function update(){
  $("retry").hidden=ok||!previous||recovering;
  $("retry").disabled=locked;
  $("read").disabled=!ok||locked;
+ updateLocate(s,ok,safe);
  $("off").disabled=!recovering&&(!ok||locked);
  $("off").textContent=recovering?"停止重连":"断开";
  $("find").hidden=ok;
@@ -1447,6 +1457,50 @@ for(let i=0;i<3;i++){
   $("mapNote").textContent=stored?"已为这块屏幕保存灯色。":"当前连接有效，浏览器未保存。";
  };
 }
+function updateLocate(s,ok,safe){
+ const button=$("locate");
+ button.hidden=!ok;
+ const reason=!dimmable(s)?"闪灯识别需要 V1.5.59 或更新版本":
+  locked||recovering||wireActive||pendingRestart||s.state.busy?"屏幕正忙，请稍后再试":
+  !safe?"请先检查电池电压":s.state.lamp?"指示灯已点亮，请等灯熄灭后再试":"";
+ button.disabled=!ok||!!reason;
+ button.title=reason||"让当前屏幕的绿灯短闪三次，画面不变";
+}
+async function locateScreen(){
+ const s=session,button=$("locate"),label=button.querySelector("span");
+ check(s);
+ if(!dimmable(s)||wireActive||recovering||pendingRestart||!await refresh(s))return;
+ if(s.state.lamp)return note("指示灯已点亮，请等灯熄灭后再试。");
+ const channel=s.colors.indexOf("green")+1;
+ if(!channel)throw Error("请先在“灯光温度”中校对绿灯。");
+ const name=$("name").textContent;
+ button.setAttribute("aria-busy","true");
+ label.textContent="识别中…";
+ note(name+" 正在闪灯，请查看绿灯。");
+ try{
+  for(let i=0;i<3;i++){
+   if(i)await wait(220);
+   // The device also shuts off after one second if the tab or link disappears.
+   await send(s,[0xa0,channel,1,5]);
+   const on=await status(s);
+   if(on.error||on.lamp!==channel||on.duty!==5)
+    throw Error(on.error===4?"电压不足，已停止闪灯。":"未确认绿灯点亮，请读取状态后重试。");
+   button.classList.add("lit");
+   await wait(240);
+   await send(s,[0xa0,0,0]);
+   button.classList.remove("lit");
+   const off=await status(s);
+   if(off.error||off.lamp)throw Error("未确认关灯，请读取状态后重试。");
+   if(off.busy)return note("屏幕正忙，已停止闪灯。");
+  }
+  note(name+" 的绿灯已短闪三次，画面未改变。");
+ }finally{
+  button.classList.remove("lit");
+  button.removeAttribute("aria-busy");
+  label.textContent="闪灯识别";
+ }
+}
+$("locate").onclick=()=>task(locateScreen);
 async function setLamp(c,adjust=false){
  const s=session,sec=+$("seconds").value,duty=+$("brightness").value;
  if(c&&!dimmable(s))throw Error("请先升级到新版，以免旧固件全亮。");
