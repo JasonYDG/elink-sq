@@ -324,7 +324,7 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 </section>
 <section id="upgrade" hidden></section>
 <section id="help" class="card" hidden><h2>使用帮助</h2>
-<details open><summary>怎样连接和切换画面？</summary><p>直接用电脑上的 Chrome 或 Edge 打开本文件，启用蓝牙。点击“连接 SQ 屏幕”，列表只显示 Elink-SQ- 开头的设备。旧屏或自定义名称请点“显示全部蓝牙设备”，选择自己的屏幕。连接后仍会核对机型和固件。</p><p>连接时读取设备信息，新版同时读取方向和芯片温度。发送时钟和日历时，按“刷新与省电”中已应用的时区校时。若正在刷新开机首页，请等刷新完成后再发送画面。部分旧版仅支持月历、时钟和图片。</p></details>
+<details open><summary>怎样连接和切换画面？</summary><p>iPhone 和 iPad 请用 Bluefy 打开本页并允许蓝牙访问。安卓或电脑可用 Chrome 或 Edge。点击“连接 SQ 屏幕”，列表只显示 Elink-SQ- 开头的设备。旧屏或自定义名称请点“显示全部蓝牙设备”，选择自己的屏幕。连接后仍会核对机型和固件。</p><p>连接时读取设备信息，新版同时读取方向和芯片温度。发送时钟和日历时，按“刷新与省电”中已应用的时区校时。若正在刷新开机首页，请等刷新完成后再发送画面。部分旧版仅支持月历、时钟和图片。</p></details>
 <details><summary>如何启用每日英语？</summary><p>在“屏幕画面”里选择“每日英语”。V2.0.8 支持从 18 个类目任选一个开始，也可保留原版日期顺序。确认预览后点击“启用每日英语”。首次启用会同步压缩词库并校时，预览其他日期不会改变设备时间。</p><p>261 个职场词条，周一至周五每天一条，周末复习周五的词。屏幕右上角显示当前进度。自选顺序会学完一类再进入下一类，全部学完后循环。每台屏独立保存起始设置，按经过的工作日计算进度，不另算节假日和调休。</p><p>再次启用时默认延续进度。勾选“从本类第一词重新开始”可以重学，选择“原版日期顺序”可取消自选设置。两种操作均在点击启用后生效。</p><p>断开蓝牙或关闭网页后仍会更新。切换画面无需重传。词库保存在运行内存中，重启、升级或换电池后请重新启用。V2.0.6 可继续使用 90 条词库，V2.0.7 可继续使用原有的 261 条词库。</p></details>
 <details><summary>区分多块方屏与调整方向</summary><p>连接后，点击“读取状态”旁的“闪灯识别”，当前屏幕的绿灯会短闪三次，画面不变。V1.5.59 及以上版本支持此功能。若指示灯已经点亮，请等灯熄灭后再试。灯色不符时，可在“灯光温度”中校对灯色。</p><p>前缀固定为 Elink-SQ-。默认后缀为每台屏幕蓝牙地址的末六位。V2.0.8 首页居中显示完整蓝牙地址。改名只改变蓝牙名称，地址保持不变。新固件可自定义 1～8 位英文字母或数字，填好后点击“保存名称”。V1.5.60 及更早版本最多 7 位。不能输入空格、中文、短横线或下划线。点击“恢复默认”可恢复蓝牙地址末六位。新名称从下次广播起生效，系统可能暂时缓存旧名。旧名称会保留至你主动改名。</p><p>选择方向即可查看预览，点“应用方向”后屏幕顺时针旋转，所有页面及图片都会沿用。名称和方向断电后保留。图库内的“图片转 90°”只修改当前图片。</p></details>
 <details><summary>自动重连与省电</summary><p>首次连接请选择自己的屏幕。默认开启自动重连。意外断线后，工作台只尝试连接同一台设备，最多尝试 6 次。重连时重新核对固件和状态，不会重复发送画面。若仍未连接，靠近屏幕后点“重连原屏”。</p><p>连续 3 分钟无操作会自动断开蓝牙。传图、刷新和固件升级期间暂停计时，完成后重新计时。返回本页或继续操作时会尝试恢复连接。浏览器允许读取已授权设备时，刷新本标签页也能重连。手动断开、停止重连或关闭本页后不会继续尝试。</p><p>如需换屏，请先断开，再点击“连接 SQ 屏幕”。升级过程中由升级页面单独处理重启和重连，请保持页面打开。</p></details>
@@ -405,6 +405,47 @@ h1,h2,h3,p,dl,dd,figure{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:
 </dialog>
 
 <script>
+// Read the native bridge on the tap, even when Bluefy injects it after page load.
+const sqBle=(()=>{
+ const apple=/Bluefy|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1);
+ const uuid=n=>apple?"0000"+n.toString(16)+"-0000-1000-8000-00805f9b34fb":n;
+ const unavailable=apple?"蓝牙接口尚未就绪。请在 Bluefy 中打开本页，允许蓝牙访问后再点连接。":
+  "未检测到网页蓝牙。请用安卓或电脑上的 Chrome、Edge，或 iOS 上的 Bluefy 打开本页。";
+ function problem(message,cancelled=false){
+  return Object.assign(new Error(message),{picker:true,cancelled})
+ }
+ async function pick(all=false){
+  try{
+   const api=navigator.bluetooth;
+   if(!api||typeof api.requestDevice!=="function")throw problem(unavailable);
+   const opts=all?{acceptAllDevices:true}:{filters:[{namePrefix:"Elink-SQ-"}]};
+   opts.optionalServices=[uuid(0xff00)];
+   // No waits, permission probes or other BLE work before the native chooser.
+   const choice=await api.requestDevice(opts);
+   if(!choice)throw problem("已取消选择，可重新连接。",true);
+   return choice
+  }catch(e){
+   if(e?.picker)throw e;
+   const detail=String(e?.message||e||"");
+   if(e?.name==="NotFoundError"||e?.name==="AbortError"||/cancel|取消|^2$/i.test(detail))
+    throw problem("未选择屏幕。可重新连接，或点“显示全部蓝牙设备”。",true);
+   if(e?.name==="NotAllowedError"||e?.name==="SecurityError"||/permission|denied/i.test(detail))
+    throw problem(apple?"请开启蓝牙，并在 iOS 设置中允许 Bluefy 使用蓝牙，然后再点连接。":"请允许本页访问蓝牙，然后再点连接。");
+   throw problem("未能打开蓝牙选择器。"+(apple?"请检查 Bluefy 的蓝牙权限。":"请检查蓝牙。")+
+    (all?"":"也可点“显示全部蓝牙设备”。")+(detail?"（"+detail.slice(0,110)+"）":""))
+  }
+ }
+ function write(ch,bytes){
+  // Select one acknowledged API before sending. Never replay a failed write.
+  if(typeof ch.writeValueWithResponse==="function")return ch.writeValueWithResponse(bytes);
+  if(typeof ch.writeValue==="function"&&ch.properties?.write!==false)return ch.writeValue(bytes);
+  throw Error("浏览器未提供带应答的蓝牙写入接口。")
+ }
+ return {pick,uuid,write}
+})();
+</script>
+<script>
 "use strict";
 const $=id=>document.getElementById(id), tiles=[...document.querySelectorAll("[data-view]")],navs=[...document.querySelectorAll("nav button")], lamps=[...document.querySelectorAll("[data-led]")];
 const SQ_PREFIX="Elink-SQ-";
@@ -415,7 +456,7 @@ let suffixDraft="",suffixError="";
 function displaySuffix(value){
  suffixDraft=value;suffixError="";$("devName").value=value
 }
-const service=0xff00, modes={0:"时钟",1:"接收中",2:"图片",3:"中文月历",4:"设备首页",8:"大字日历",9:"大字周历",10:"图片日历",11:"图片周历",12:"图片月历",14:"大字周历",15:"图片周历",16:"倒计时",17:"英文月历",19:"每日英语"},views={0:0,1:3,2:4,3:8,4:9,13:17,14:14,16:16,19:19};
+const modes={0:"时钟",1:"接收中",2:"图片",3:"中文月历",4:"设备首页",8:"大字日历",9:"大字周历",10:"图片日历",11:"图片周历",12:"图片月历",14:"大字周历",15:"图片周历",16:"倒计时",17:"英文月历",19:"每日英语"},views={0:0,1:3,2:4,3:8,4:9,13:17,14:14,16:16,19:19};
 const wait=n=>new Promise(r=>setTimeout(r,n)), hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
 let wireActive=false,wireStop=false;
 let session=null,locked=false,records=[],key=2,packageData=null,pendingRestart=false,cancelled=false,ledTimer=0;
@@ -756,7 +797,7 @@ setInterval(keepActive,15000);
 // Only reuse permission already granted to this tab. Never prompt on page load.
 window.addEventListener("pageshow",async e=>{
  leaving=false;
- if(!enabled()||!navigator.bluetooth?.getDevices||(!e.persisted&&performance.getEntriesByType("navigation")[0]?.type!=="reload"))return;
+ if(!enabled()||!navigator.bluetooth?.getDevices||(!e.persisted&&performance.getEntriesByType?.("navigation")?.[0]?.type!=="reload"))return;
  try{
   const last=JSON.parse(sessionStorage.getItem(resumeKey));
   if(!last?.device||!last.id)return;
@@ -1013,7 +1054,7 @@ function modern(s){return newSeries(s)||/^(T4|T5|T6|T7|T8)(\.1)?$/.test(s?.tag)}
 function update(){
  const s=session,ok=!!s?.tag && !!s.device.gatt.connected, free=ok&&!locked&&!s.state.busy&&s.tag!=="T1", safe=free&&s.mv>=2800&&s.mv<=3600;
  $("link").textContent=recovering?"正在重连":ok?"已连接":locked?"处理中":"未连接";$("link").className=ok?"pill ok":"pill";
- $("find").disabled=$("all").disabled=locked||ok||!navigator.bluetooth?.requestDevice;
+ $("find").disabled=$("all").disabled=locked||ok;
  $("retry").hidden=ok||!previous||recovering;
  $("retry").disabled=locked;
  $("read").disabled=!ok||locked;
@@ -1073,7 +1114,7 @@ function update(){
 }
 function release(keepTarget=false,handoff=false){
  if(!keepTarget){target=null;paused=false;clearTimeout(idleTimer)}
- $("clockWarning").close();
+ if($("clockWarning").open)$("clockWarning").close();
  $("clockContinue").onclick=null;
  const old=session;session=null;clearTimeout(ledTimer);lampSetup(null);
  if(!keepTarget){displaySuffix("");previewAngle(0)}
@@ -1089,7 +1130,7 @@ function check(s){if(!s||session!==s||!s.device.gatt.connected)throw Error("蓝�
 async function send(s,data){
  check(s);if(s.tag==="T1"&&!(data.length===1&&data[0]===0x93))throw Error("152×152 试制版仅可读取状态。");if(!s.tag)throw Error("尚未验证屏幕型号。");
  traffic=Date.now();
- await limit(s.ctl.writeValueWithResponse(Uint8Array.from(data)),"发送指令");
+ await limit(sqBle.write(s.ctl,Uint8Array.from(data)),"发送指令");
 }
 async function receive(s){
  const v=await limit(s.ctl.readValue(),"读取回复");check(s);return new Uint8Array(v.buffer,v.byteOffset,v.byteLength)
@@ -1109,7 +1150,7 @@ async function initialStatus(s){
  for(let i=0;i<3;i++){
   if(i){log("状态回包异常："+b.length+" 字节，帧头 "+(hex(b.slice(0,5))||"空")+"；重新请求 "+(i+1)+"/3");await wait(200*i)}
   check(s);traffic=Date.now();
-  await limit(s.ctl.writeValueWithResponse(Uint8Array.of(0x93)),"请求设备状态");
+  await limit(sqBle.write(s.ctl,Uint8Array.of(0x93)),"请求设备状态");
   b=await receive(s);
   if(statusFrame(b))return b;
  }
@@ -1159,7 +1200,7 @@ async function task(fn,userAction=true){
   if(started?.tag&&session!==started)throw Error("蓝牙连接已中断。");
   const p=fn();update();await p
  }catch(e){
-  if(e.identity){
+  if(e.picker){note(e.message,!e.cancelled)}else if(e.identity){
    previous=null;remember(null);release();note(e.message,true)
   }else if(enabled()&&!e.recovery&&target&&started?.tag&&(!session||session===started)&&linkError(e,started)&&!wireActive){
    try{
@@ -1204,10 +1245,15 @@ $("wireAssist").onclick=()=>{
   }
  });
 };
-async function connect(all){
- const opts=all?{acceptAllDevices:true,optionalServices:[service]}:{filters:[{namePrefix:SQ_PREFIX}],optionalServices:[service]};
- note(all?"显示全部蓝牙设备，请选择自己的方屏。":"仅搜索 Elink-SQ- 开头的屏幕。旧名称可选“显示全部蓝牙设备”。");
- const device=await navigator.bluetooth.requestDevice(opts);
+function pickScreen(all){
+ if(locked||recovering||wireActive||session?.device.gatt.connected)return;
+ const picked=sqBle.pick(all);
+ return task(async()=>{
+  note(all?"请选择自己的方屏。":"请选择 Elink-SQ- 开头的屏幕。旧名称请点“显示全部蓝牙设备”。");
+  await connectScreen(await picked)
+ })
+}
+async function connectScreen(device){
  remember(null);paused=false;
  target=previous={device,id:"",tag:""};
  const s=enabled()?await rejoin(target,true,true):await attach(device);
@@ -1226,9 +1272,9 @@ async function attach(device,forOTA=false,timeout=8000){
   if(session!==s&&session?.device!==device&&server.connected)try{server.disconnect()}catch{}
  },()=>{}).finally(()=>{if(openings.get(device)===opening)openings.delete(device)});
  const server=await limit(opening,"蓝牙连接",forOTA?timeout:18000);check(s);
- const svc=await limit(server.getPrimaryService(service),"查找 FF00");check(s);
- s.ctl=await limit(svc.getCharacteristic(0xff01),"查找 FF01");check(s);
- s.bat=await limit(svc.getCharacteristic(0xff02),"查找 FF02");
+ const svc=await limit(server.getPrimaryService(sqBle.uuid(0xff00)),"查找 FF00");check(s);
+ s.ctl=await limit(svc.getCharacteristic(sqBle.uuid(0xff01)),"查找 FF01");check(s);
+ s.bat=await limit(svc.getCharacteristic(sqBle.uuid(0xff02)),"查找 FF02");
  check(s);
  if(forOTA)await status(s,true);
  else await refresh(s,true);
@@ -1381,7 +1427,7 @@ async function show(s,k){
  if(k===19)await dailyEnglish.commit(s);
  if(k===16)await sendCountdown(s,seq);else await displayOnce(s,[0x9c,k],views[k],seq)
 }
-$("find").onclick=()=>task(()=>connect(false));$("all").onclick=()=>task(()=>connect(true));
+$("find").onclick=()=>pickScreen(false);$("all").onclick=()=>pickScreen(true);
 $("read").onclick=()=>task(async()=>{await refresh(session);await initializePower(session)});$("off").onclick=stopLink;
 // Ask before acquiring the task lock so an unattended dialog cannot keep BLE alive.
 function confirmClock(label,action){
@@ -1584,7 +1630,7 @@ $("saveRotation").onclick=()=>task(()=>setPrefs(false));
 function initGallery(){galleryPending=true}
 var galleryPending=false;
 update();
-if(!navigator.bluetooth?.requestDevice)note("可离线预览。使用蓝牙请用桌面 Chrome 或 Edge 打开本地文件。",true);
+
 
 
 // Stop normal polling before passing the single live GATT link to the updater.
@@ -2379,7 +2425,7 @@ function step(key,title){
  $("plan").textContent="阶段 "+(index+1)+" / "+route.length+" · "+title+"。请保持供电，页面会自动重连。";
  $("p").value=0;
 }
-function controls(){$("back").disabled=busy||!!openPending;const ok=!!state&&!!device?.gatt.connected;for(const id of ["scan","all"])$(id).disabled=busy||ok||!navigator.bluetooth;
+function controls(){$("back").disabled=busy||!!openPending;const ok=!!state&&!!device?.gatt.connected;for(const id of ["scan","all"])$(id).disabled=busy||ok;
  if(ONE_CLICK){
    if(PUBLIC_UI)renderRelease(ok);
    else if(!busy){
@@ -2398,7 +2444,7 @@ function controls(){$("back").disabled=busy||!!openPending;const ok=!!state&&!!d
    if(!PUBLIC_UI||busy)$("start").hidden=busy&&!!route.length;
    $("strict").disabled=PUBLIC_UI||busy;
  }
- $("recover").disabled=busy||!navigator.bluetooth||!!openPending;
+ $("recover").disabled=busy||!!openPending;
  $("stopCheck").hidden=!checking;$("stopCheck").disabled=stopCheck;
  if(ok&&needsOldBForWake()){
    $("again").disabled=$("fresh").disabled=$("legacy").disabled=$("start").disabled=true;
@@ -2458,7 +2504,7 @@ function linkHelp(e){const m=e?.message||String(e);
  return m;
 }
 async function read(){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");const v=await timeout(ctl.readValue(),18000,"读取");return new Uint8Array(v.buffer,v.byteOffset,v.byteLength)}
-async function write(b){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");await timeout(ctl.writeValueWithResponse(Uint8Array.from(b)),18000,"发送")}
+async function write(b){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");await timeout(sqBle.write(ctl,Uint8Array.from(b)),18000,"发送")}
 async function status(first=false){if(!first)await write([0x93]);const b=await read(),{id,tag}=identifySquare(b);
 state={id,tag,panel:!!b[8],ota:!!(b[22]&1),mode:b[7],error:b[9],lamp:b[21]};if(tag.startsWith("S2")&&nativePending())setNativePending(false);$("version").textContent=PUBLIC_UI?version(tag).split(" · ")[0]:version(tag)+(tag==="T18.2"&&PK["native-selector"]?.id==="32305231"&&bridgeReady()?" · 复位修订":"");return state}
 async function voltage(){const v=await timeout(bat.readValue(),10000,"读取电压");const m=v.byteLength===2?v.getUint16(0,true):0;$("volt").textContent=m>=1500&&m<=3600?formatMV(m):"无有效读数";return m}
@@ -2511,8 +2557,8 @@ async function attach(inspectOnly=false){
    },()=>{}).finally(()=>{if(openPending===pending)openPending=null});
    srv=await timeout(pending.promise,18000,"蓝牙连接");check();
    log("GATT 已连接 · 正在读取服务");
-   const svc=await timeout(srv.getPrimaryService(0xff00),12000,"查找 FF00");check();
-   const control=await timeout(svc.getCharacteristic(0xff01),12000,"查找 FF01"),battery=await timeout(svc.getCharacteristic(0xff02),12000,"查找 FF02");check();
+   const svc=await timeout(srv.getPrimaryService(sqBle.uuid(0xff00)),12000,"查找 FF00");check();
+   const control=await timeout(svc.getCharacteristic(sqBle.uuid(0xff01)),12000,"查找 FF01"),battery=await timeout(svc.getCharacteristic(sqBle.uuid(0xff02)),12000,"查找 FF02");check();
    ctl=control;bat=battery;
    // A passive FF01 read may return the preceding command or a stale slot.
    // Require a fresh, read-only ELK1 status before enabling either writer.
@@ -2539,11 +2585,15 @@ async function connectRetry(attempts=3){
    }
  }
 }
-async function choose(all,same=false){
- if(openPending)throw Error("Windows 连接尚未释放，请先关闭并重新开启电脑蓝牙");
+function pickUpgradeScreen(all,same=false){
+ if(busy||device?.gatt.connected)return;
+ if(openPending){stage("请等待上次蓝牙连接释放。");return}
+ const picked=sqBle.pick(all);
+ return task(()=>choose(picked,same))
+}
+async function choose(picked,same){
  const previous=device;
- const opts=all?{acceptAllDevices:true,optionalServices:[0xff00]}:{filters:[{namePrefix:"Elink-SQ-"}],optionalServices:[0xff00]};
- const found=await navigator.bluetooth.requestDevice(opts);
+ const found=await picked;
  if(same&&previous&&previous.id!==found.id)throw Error("选择的不是原设备，请确认设备名或 MAC 后六位");
  if(previous&&previous!==found)disconnect();
  observe(found);$("name").textContent=found.name||"未命名";await connectRetry();stage("设备已连接");
@@ -2552,7 +2602,7 @@ async function inspectRecovery(){
  checking=true;stopCheck=false;controls();
  try{
    if(!device){
-     const found=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"Elink-SQ-"}],optionalServices:[0xff00]});
+     const found=await sqBle.pick();
      if(stopCheck)return;
      observe(found);$("name").textContent=found.name||"未命名";
    }
@@ -2683,8 +2733,8 @@ async function auth(p){
 async function streamChannel(){
  if(!/^S2[45678][AB]$/.test(state.tag))return null;
  try{
-   const svc=ctl.service||await timeout(device.gatt.getPrimaryService(0xff00),8000,"查找服务");
-   const ch=await timeout(svc.getCharacteristic(0xff03),8000,"查找连续写入通道");
+   const svc=ctl.service||await timeout(device.gatt.getPrimaryService(sqBle.uuid(0xff00)),8000,"查找服务");
+   const ch=await timeout(svc.getCharacteristic(sqBle.uuid(0xff03)),8000,"查找连续写入通道");
    if(ch.properties?.writeWithoutResponse && typeof ch.writeValueWithoutResponse==="function")return ch;
  }catch(e){
    if(!device?.gatt.connected||e.message.includes("超时"))throw e;
@@ -3008,6 +3058,7 @@ try{
 }catch(e){stage("停止："+e.message);if(e.otaCode===7)log("旧固件不能安全释放未知分区，请先备份再线刷恢复，不要强行擦除");throw e}finally{route=[];window.removeEventListener("beforeunload",guard)}}
 async function task(f,deadline=0){if(busy)return;stopUpgradeTimer();busy=true;controls();let result;
  try{result=await f()}catch(e){
+   if(e.picker){stage(e.message);return}
    log("失败："+e.message);
    const keep=PUBLIC_UI&&showFailure(e,f===run);
    if(!PUBLIC_UI)$("stage").textContent=e.message;
@@ -3016,10 +3067,10 @@ async function task(f,deadline=0){if(busy)return;stopUpgradeTimer();busy=true;co
  finally{busy=false;controls();watchUpgradeIdle(deadline)}
  if(ONE_CLICK&&f===run&&result&&window.ElinkUpdater?.finish)await window.ElinkUpdater.finish(result);
 }
-$("scan").onclick=()=>task(()=>choose(false));$("all").onclick=()=>task(()=>choose(true));$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>task(()=>choose(false,true));$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
+$("scan").onclick=()=>pickUpgradeScreen(false);$("all").onclick=()=>pickUpgradeScreen(true);$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>pickUpgradeScreen(false,true);$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
 $("recover").onclick=()=>task(inspectRecovery);
 $("stopCheck").onclick=()=>{stopCheck=true;controls();stage("正在停止，等待当前蓝牙请求结束")};
-if(!navigator.bluetooth)stage("使用支持 Web Bluetooth 的本机 Chrome/Edge 浏览器打开此 HTML。");
+
 
 // A live handoff never opens a second GATT connection or reuses a stale tag.
 async function finish(result){

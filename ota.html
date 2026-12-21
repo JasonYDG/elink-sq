@@ -159,6 +159,47 @@
 </dialog>
 
 <script>
+// Read the native bridge on the tap, even when Bluefy injects it after page load.
+const sqBle=(()=>{
+ const apple=/Bluefy|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (/Mac/i.test(navigator.platform)&&navigator.maxTouchPoints>1);
+ const uuid=n=>apple?"0000"+n.toString(16)+"-0000-1000-8000-00805f9b34fb":n;
+ const unavailable=apple?"蓝牙接口尚未就绪。请在 Bluefy 中打开本页，允许蓝牙访问后再点连接。":
+  "未检测到网页蓝牙。请用安卓或电脑上的 Chrome、Edge，或 iOS 上的 Bluefy 打开本页。";
+ function problem(message,cancelled=false){
+  return Object.assign(new Error(message),{picker:true,cancelled})
+ }
+ async function pick(all=false){
+  try{
+   const api=navigator.bluetooth;
+   if(!api||typeof api.requestDevice!=="function")throw problem(unavailable);
+   const opts=all?{acceptAllDevices:true}:{filters:[{namePrefix:"Elink-SQ-"}]};
+   opts.optionalServices=[uuid(0xff00)];
+   // No waits, permission probes or other BLE work before the native chooser.
+   const choice=await api.requestDevice(opts);
+   if(!choice)throw problem("已取消选择，可重新连接。",true);
+   return choice
+  }catch(e){
+   if(e?.picker)throw e;
+   const detail=String(e?.message||e||"");
+   if(e?.name==="NotFoundError"||e?.name==="AbortError"||/cancel|取消|^2$/i.test(detail))
+    throw problem("未选择屏幕。可重新连接，或点“显示全部蓝牙设备”。",true);
+   if(e?.name==="NotAllowedError"||e?.name==="SecurityError"||/permission|denied/i.test(detail))
+    throw problem(apple?"请开启蓝牙，并在 iOS 设置中允许 Bluefy 使用蓝牙，然后再点连接。":"请允许本页访问蓝牙，然后再点连接。");
+   throw problem("未能打开蓝牙选择器。"+(apple?"请检查 Bluefy 的蓝牙权限。":"请检查蓝牙。")+
+    (all?"":"也可点“显示全部蓝牙设备”。")+(detail?"（"+detail.slice(0,110)+"）":""))
+  }
+ }
+ function write(ch,bytes){
+  // Select one acknowledged API before sending. Never replay a failed write.
+  if(typeof ch.writeValueWithResponse==="function")return ch.writeValueWithResponse(bytes);
+  if(typeof ch.writeValue==="function"&&ch.properties?.write!==false)return ch.writeValue(bytes);
+  throw Error("浏览器未提供带应答的蓝牙写入接口。")
+ }
+ return {pick,uuid,write}
+})();
+</script>
+<script>
 "use strict";
 const ONE_CLICK=true;
 const PUBLIC_UI=true;
@@ -576,7 +617,7 @@ function step(key,title){
  $("plan").textContent="阶段 "+(index+1)+" / "+route.length+" · "+title+"。请保持供电，页面会自动重连。";
  $("p").value=0;
 }
-function controls(){const ok=!!state&&!!device?.gatt.connected;for(const id of ["scan","all"])$(id).disabled=busy||ok||!navigator.bluetooth;
+function controls(){const ok=!!state&&!!device?.gatt.connected;for(const id of ["scan","all"])$(id).disabled=busy||ok;
  if(ONE_CLICK){
    if(PUBLIC_UI)renderRelease(ok);
    else if(!busy){
@@ -595,7 +636,7 @@ function controls(){const ok=!!state&&!!device?.gatt.connected;for(const id of [
    if(!PUBLIC_UI||busy)$("start").hidden=busy&&!!route.length;
    $("strict").disabled=PUBLIC_UI||busy;
  }
- $("recover").disabled=busy||!navigator.bluetooth||!!openPending;
+ $("recover").disabled=busy||!!openPending;
  $("stopCheck").hidden=!checking;$("stopCheck").disabled=stopCheck;
  if(ok&&needsOldBForWake()){
    $("again").disabled=$("fresh").disabled=$("legacy").disabled=$("start").disabled=true;
@@ -655,7 +696,7 @@ function linkHelp(e){const m=e?.message||String(e);
  return m;
 }
 async function read(){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");const v=await timeout(ctl.readValue(),18000,"读取");return new Uint8Array(v.buffer,v.byteOffset,v.byteLength)}
-async function write(b){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");await timeout(ctl.writeValueWithResponse(Uint8Array.from(b)),18000,"发送")}
+async function write(b){if(!device?.gatt.connected||!ctl)throw Error("蓝牙连接已断开");await timeout(sqBle.write(ctl,Uint8Array.from(b)),18000,"发送")}
 async function status(first=false){if(!first)await write([0x93]);const b=await read(),{id,tag}=identifySquare(b);
 state={id,tag,panel:!!b[8],ota:!!(b[22]&1),mode:b[7],error:b[9],lamp:b[21]};if(tag.startsWith("S2")&&nativePending())setNativePending(false);$("version").textContent=PUBLIC_UI?version(tag).split(" · ")[0]:version(tag)+(tag==="T18.2"&&PK["native-selector"]?.id==="32305231"&&bridgeReady()?" · 复位修订":"");return state}
 async function voltage(){const v=await timeout(bat.readValue(),10000,"读取电压");const m=v.byteLength===2?v.getUint16(0,true):0;$("volt").textContent=m>=1500&&m<=3600?formatMV(m):"无有效读数";return m}
@@ -708,8 +749,8 @@ async function attach(inspectOnly=false){
    },()=>{}).finally(()=>{if(openPending===pending)openPending=null});
    srv=await timeout(pending.promise,18000,"蓝牙连接");check();
    log("GATT 已连接 · 正在读取服务");
-   const svc=await timeout(srv.getPrimaryService(0xff00),12000,"查找 FF00");check();
-   const control=await timeout(svc.getCharacteristic(0xff01),12000,"查找 FF01"),battery=await timeout(svc.getCharacteristic(0xff02),12000,"查找 FF02");check();
+   const svc=await timeout(srv.getPrimaryService(sqBle.uuid(0xff00)),12000,"查找 FF00");check();
+   const control=await timeout(svc.getCharacteristic(sqBle.uuid(0xff01)),12000,"查找 FF01"),battery=await timeout(svc.getCharacteristic(sqBle.uuid(0xff02)),12000,"查找 FF02");check();
    ctl=control;bat=battery;
    // A passive FF01 read may return the preceding command or a stale slot.
    // Require a fresh, read-only ELK1 status before enabling either writer.
@@ -736,11 +777,15 @@ async function connectRetry(attempts=3){
    }
  }
 }
-async function choose(all,same=false){
- if(openPending)throw Error("Windows 连接尚未释放，请先关闭并重新开启电脑蓝牙");
+function pickUpgradeScreen(all,same=false){
+ if(busy||device?.gatt.connected)return;
+ if(openPending){stage("请等待上次蓝牙连接释放。");return}
+ const picked=sqBle.pick(all);
+ return task(()=>choose(picked,same))
+}
+async function choose(picked,same){
  const previous=device;
- const opts=all?{acceptAllDevices:true,optionalServices:[0xff00]}:{filters:[{namePrefix:"Elink-SQ-"}],optionalServices:[0xff00]};
- const found=await navigator.bluetooth.requestDevice(opts);
+ const found=await picked;
  if(same&&previous&&previous.id!==found.id)throw Error("选择的不是原设备，请确认设备名或 MAC 后六位");
  if(previous&&previous!==found)disconnect();
  observe(found);$("name").textContent=found.name||"未命名";await connectRetry();stage("设备已连接");
@@ -749,7 +794,7 @@ async function inspectRecovery(){
  checking=true;stopCheck=false;controls();
  try{
    if(!device){
-     const found=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"Elink-SQ-"}],optionalServices:[0xff00]});
+     const found=await sqBle.pick();
      if(stopCheck)return;
      observe(found);$("name").textContent=found.name||"未命名";
    }
@@ -880,8 +925,8 @@ async function auth(p){
 async function streamChannel(){
  if(!/^S2[45678][AB]$/.test(state.tag))return null;
  try{
-   const svc=ctl.service||await timeout(device.gatt.getPrimaryService(0xff00),8000,"查找服务");
-   const ch=await timeout(svc.getCharacteristic(0xff03),8000,"查找连续写入通道");
+   const svc=ctl.service||await timeout(device.gatt.getPrimaryService(sqBle.uuid(0xff00)),8000,"查找服务");
+   const ch=await timeout(svc.getCharacteristic(sqBle.uuid(0xff03)),8000,"查找连续写入通道");
    if(ch.properties?.writeWithoutResponse && typeof ch.writeValueWithoutResponse==="function")return ch;
  }catch(e){
    if(!device?.gatt.connected||e.message.includes("超时"))throw e;
@@ -1205,6 +1250,7 @@ try{
 }catch(e){stage("停止："+e.message);if(e.otaCode===7)log("旧固件不能安全释放未知分区，请先备份再线刷恢复，不要强行擦除");throw e}finally{route=[];window.removeEventListener("beforeunload",guard)}}
 async function task(f,deadline=0){if(busy)return;stopUpgradeTimer();busy=true;controls();let result;
  try{result=await f()}catch(e){
+   if(e.picker){stage(e.message);return}
    log("失败："+e.message);
    const keep=PUBLIC_UI&&showFailure(e,f===run);
    if(!PUBLIC_UI)$("stage").textContent=e.message;
@@ -1213,9 +1259,9 @@ async function task(f,deadline=0){if(busy)return;stopUpgradeTimer();busy=true;co
  finally{busy=false;controls();watchUpgradeIdle(deadline)}
  if(ONE_CLICK&&f===run&&result&&window.ElinkUpdater?.finish)await window.ElinkUpdater.finish(result);
 }
-$("scan").onclick=()=>task(()=>choose(false));$("all").onclick=()=>task(()=>choose(true));$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>task(()=>choose(false,true));$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
+$("scan").onclick=()=>pickUpgradeScreen(false);$("all").onclick=()=>pickUpgradeScreen(true);$("again").onclick=()=>task(connectRetry);$("fresh").onclick=()=>pickUpgradeScreen(false,true);$("off").onclick=disconnect;$("start").onclick=()=>task(run);$("legacy").onclick=()=>task(async()=>{if(await askForUpgrade(upgradeRoute(state),true)){await bridge();stage("已确认 V1.5.66 C，尚未迁移。可更换新电池后进行 V2.0 升级。",100)}});controls();
 $("recover").onclick=()=>task(inspectRecovery);
 $("stopCheck").onclick=()=>{stopCheck=true;controls();stage("正在停止，等待当前蓝牙请求结束")};
-if(!navigator.bluetooth)stage("使用支持 Web Bluetooth 的本机 Chrome/Edge 浏览器打开此 HTML。");
+
 
 </script></body></html>
